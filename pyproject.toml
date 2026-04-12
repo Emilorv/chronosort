@@ -1,0 +1,57 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "chronosort"
+version = "0.3.0"
+description = "Sort files into a clean YYYY-MM structure using EXIF, video/PDF/Office metadata, filename parsing, and filesystem dates."
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.10"
+authors = [{ name = "Hatim M'RABET EL KHOMSSI" }]
+keywords = ["file-organizer", "photos", "exif", "cli"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Intended Audience :: End Users/Desktop",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Utilities",
+]
+dependencies = []
+
+[project.optional-dependencies]
+exif = ["Pillow>=9.0"]
+video = ["hachoir>=3.2"]
+pdf = ["pypdf>=4.0"]
+all = ["Pillow>=9.0", "hachoir>=3.2", "pypdf>=4.0"]
+dev = ["pytest>=7.0", "ruff>=0.4", "Pillow>=9.0", "hachoir>=3.2", "pypdf>=4.0"]
+
+[project.scripts]
+chronosort = "chronosort.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/hatimmrabet/chronosort"
+Repository = "https://github.com/hatimmrabet/chronosort"
+Issues = "https://github.com/hatimmrabet/chronosort/issues"
+
+[tool.hatch.build.targets.wheel]
+packages = ["chronosort"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B"]
+ignore = ["E501"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra -q"

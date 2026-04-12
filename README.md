@@ -1,87 +1,234 @@
 # chronosort
 
-Sort files from any folder into a clean `YYYY-MM` date-based structure. Ideal for organizing years of photos, videos, and documents scattered across drives.
+**Organize thousands of photos, videos and documents into clean `YYYY-MM` folders — automatically.**
 
-## How it works
+You point chronosort at a messy pile of files. It reads each file's real date (from the photo's EXIF, the video's metadata, the document's creation date, or the filename itself) and places it in a tidy folder like `2021-08/`.
 
-For each file, the best available date is used (in priority order):
+---
 
-1. **EXIF date** (photos) -- requires [Pillow](https://pypi.org/project/Pillow/)
-2. **Modification date**
-3. **Creation date** (Windows) / metadata change date (Linux/macOS)
+## For everyone
 
-Files are then sorted into folders like:
+### What problem does it solve?
+
+You probably have this:
 
 ```
-destination/
-  2019-03/
-  2021-08/
-  2024-12/
+D:\OldDrive\
+  Whatsapp Backup 2023\
+  Phone dump march\
+  Photos tantie\
+  DCIM_backup_final(2)\
+  ...
 ```
 
-## Installation
+Thousands of files, no order, the filesystem dates are wrong (because they were downloaded or restored recently), and scrolling through them is painful.
+
+You want this:
+
+```
+E:\Sorted\
+  2014-08/
+  2017-07/
+  2021-03/
+  2024-01/
+  _unknown/        ← files we couldn't date reliably
+```
+
+### How does it figure out the real date?
+
+For each file, chronosort tries these sources, in order. The first one that works wins:
+
+1. **Inside the file** — EXIF for photos, container metadata for videos, `/CreationDate` for PDFs, `docProps/core.xml` for Word/Excel/PowerPoint.
+2. **From the filename** — recognises common patterns like `IMG-20240121-WA0158.jpg` (WhatsApp), `20170713_141001.mp4` (Samsung), `Screenshot_20230602-001930_...` (Android), ISO dates, Unix timestamps.
+3. **From the file system** — the oldest of modification date / creation date / birth date.
+4. **Quarantine** — if the only thing we have is a "modified yesterday" date on an obviously old file (classic symptom of a recent download or sync), we don't trust it. The file goes to `_unknown/` instead of polluting the current month.
+
+### Install it (Windows / macOS / Linux)
 
 ```bash
 git clone https://github.com/hatimmrabet/chronosort.git
 cd chronosort
-pip install -r requirements.txt
+
+# Install with everything: photos + videos + PDFs
+python -m pip install ".[all]"
 ```
 
-> Pillow is optional. Without it, EXIF dates won't be read and the script will fall back to filesystem dates.
+> **Windows tip:** if the `chronosort` command isn't recognised after install, use `python -m chronosort ...` instead. It works exactly the same.
 
-## Usage
+### Use it
+
+Always start with a **preview** (`--dry-run`). Nothing is touched, you just see what would happen:
 
 ```bash
-# Copy files (default)
-python sort_files_by_date.py <source> <destination>
-
-# Move files instead of copying
-python sort_files_by_date.py <source> <destination> --move
-
-# Preview without touching anything
-python sort_files_by_date.py <source> <destination> --dry-run
-
-# Skip duplicate files (same name + size + SHA-256)
-python sort_files_by_date.py <source> <destination> --no-duplicates
-
-# Delete duplicate source files when a copy already exists at destination
-python sort_files_by_date.py <source> <destination> --delete-duplicates
-
-# Remove empty folders in source after sorting
-python sort_files_by_date.py <source> <destination> --clean-empty
-
-# Show per-file details
-python sort_files_by_date.py <source> <destination> --verbose
+chronosort sort "D:\Messy stuff" "E:\Sorted" --dry-run
 ```
 
-Flags can be combined:
+Read the summary at the bottom. If a single month contains way more files than the others, chronosort flags it — it usually means those files had wrong filesystem dates. Decide whether to run for real.
+
+Run for real (copy by default, nothing is deleted):
 
 ```bash
-python sort_files_by_date.py "D:\Photos" "E:\Sorted" --move --no-duplicates --clean-empty --verbose
+chronosort sort "D:\Messy stuff" "E:\Sorted"
 ```
 
-> **Tip:** Paths with spaces must be wrapped in quotes.
+Move instead of copy (frees space on the source drive):
 
-## Options
+```bash
+chronosort sort "D:\Messy stuff" "E:\Sorted" --move --clean-empty
+```
 
-| Flag | Description |
+Speed things up with multiple workers:
+
+```bash
+chronosort sort "D:\Messy stuff" "E:\Sorted" --workers 8
+```
+
+### Safety net: the journal
+
+Add `--journal-dir` to record everything the tool does. If anything goes wrong, you can undo:
+
+```bash
+# Run with a journal
+chronosort sort "D:\Messy stuff" "E:\Sorted" --move --journal-dir ./journals
+
+# If the run was interrupted (crash, Ctrl+C, power loss): pick up where it stopped
+chronosort resume ./journals/run-20260412-173615.jsonl
+
+# Don't like the result? Roll everything back
+chronosort undo ./journals/run-20260412-173615.jsonl
+```
+
+Copy and move operations are fully reversible. Only `--delete-duplicates` is not — that one destroys data.
+
+### Debug a single file
+
+Wondering why a specific file ends up somewhere you didn't expect? Ask chronosort:
+
+```bash
+chronosort inspect "IMG-20240121-WA0158.jpg"
+```
+
+You get the output of every extractor for that file, and which one won.
+
+### Save your favourite flags
+
+Put a `~/.chronosortrc.toml` in your home folder:
+
+```toml
+[defaults]
+workers = 8
+quarantine_days = 60
+verbose = true
+journal_dir = "~/chronosort-journals"
+```
+
+From then on, every run uses these defaults. CLI flags still override the file when you pass them explicitly.
+
+### All options
+
+| Flag | Meaning |
 |---|---|
-| `--move` | Move files instead of copying (default: copy) |
-| `--dry-run` | Show what would happen without making changes |
-| `--no-duplicates` | Skip files that already exist at destination (name + size + SHA-256) |
-| `--delete-duplicates` | Delete source duplicates (keeps the destination version) |
-| `--clean-empty` | Remove empty directories left in source after sorting |
-| `--verbose` | Print every file operation (default: progress counter only) |
+| `--move` | Move files instead of copying |
+| `--dry-run` | Preview only, don't touch anything |
+| `--no-duplicates` | Skip files already present at the destination (same name + size + SHA-256) |
+| `--delete-duplicates` | Delete source duplicates (non-reversible) |
+| `--clean-empty` | Remove empty folders left in the source |
+| `--verbose` | Print every file operation |
+| `--no-filename-dates` | Don't try to read dates from filenames |
+| `--no-quarantine` | Don't quarantine files with recent-only mtime |
+| `--quarantine-days N` | Window considered "suspiciously recent" (default: 30) |
+| `--workers N` | Threads for extraction + hashing (default: 1) |
+| `--journal-dir DIR` | Record operations so they can be resumed or undone |
+| `--config PATH` | Use a specific config file instead of `~/.chronosortrc.toml` |
+| `--debug` | Show internal library logs (hachoir, pypdf, Pillow) |
 
-## Duplicate detection
+---
 
-Duplicates are detected in 3 steps for performance:
+## For developers
 
-1. **Filename** match
-2. **File size** match
-3. **SHA-256 hash** -- partial (first 1 MB) then full if needed
+### Requirements
 
-This avoids hashing large files unnecessarily.
+- Python 3.10+
+- Optional runtime deps, installed via extras:
+  - `chronosort[exif]` → Pillow (JPEG/PNG/HEIC metadata)
+  - `chronosort[video]` → hachoir (MP4/MOV/MKV/AVI metadata, no ffmpeg needed)
+  - `chronosort[pdf]` → pypdf (PDF creation date)
+  - `chronosort[all]` → the three above
+  - `chronosort[dev]` → plus pytest and ruff
+
+Office documents (`.docx`, `.xlsx`, `.pptx`, `.odt`, …) are parsed with the standard library only. No extra dependency.
+
+### Design patterns in use
+
+| Pattern | Where | Why |
+|---|---|---|
+| **Strategy** | `extractors/` | New date source = new file + `@register`. Zero change to the orchestrator. |
+| **Command** | `operations/` | Each file op carries `execute()` + `undo()` + `to_json()`. Enables the journal, resume and undo. |
+| **Observer / EventBus** | `events.py`, `reporter.py` | Orchestrator emits events; reporters subscribe. Adding a new reporter touches no core code. |
+| **Dependency Injection** | `orchestrator.Sorter` | Takes `FileStore`, `Clock`, `Journal`, `EventBus`, `extractors` as constructor args → testable, `--dry-run` just swaps the store. |
+| **Transaction Journal** | `journal/` | JSONL append-only log. `resume` re-executes `planned` entries, `undo` reverses `done` ones in reverse order. |
+| **Abstract Factory** | `extractors.base.build_pipeline()` | Instantiates only the extractors allowed by the active config. |
+
+### Adding a new date source
+
+1. Create `chronosort/extractors/my_source.py`:
+
+    ```python
+    from chronosort.extractors.base import DateExtractor, register, is_valid_date
+    from chronosort.core.models import Confidence, DateResult, DateSource
+
+    @register
+    class MySourceExtractor(DateExtractor):
+        name = "my_source"
+        priority = 17                        # lower = tried earlier
+        supported_extensions = {".foo", ".bar"}
+
+        def extract(self, file, clock):
+            dt = ...                         # your parsing
+            if dt and is_valid_date(dt, clock):
+                return DateResult(dt=dt, source=DateSource.DOCUMENT,
+                                  confidence=Confidence.HIGH)
+            return None
+    ```
+
+2. Add it to the import list in `chronosort/extractors/__init__.py` so the `@register` decorator fires.
+
+That's it. No other file needs to change.
+
+### Running tests
+
+```bash
+python -m pip install ".[dev]"
+python -m pytest
+```
+
+### Lint
+
+```bash
+python -m ruff check .
+```
+
+Config lives in `pyproject.toml` under `[tool.ruff]`.
+
+### CLI vs programmatic API
+
+CLI is the supported surface, but you can also drive the sorter from Python:
+
+```python
+from chronosort.config import SortConfig
+from chronosort.orchestrator import Sorter
+
+cfg = SortConfig(source="...", destination="...", dry_run=True, workers=4)
+Sorter.from_config(cfg).run()
+```
+
+`Sorter` accepts injected `FileStore`, `Clock`, `EventBus`, `Journal`, and extractor list for tests and custom integrations.
+
+### Noise from third-party libraries
+
+`hachoir`, `pypdf` and `Pillow` emit warnings on malformed files. The CLI silences them by default (including hachoir's non-`logging` channel). Pass `--debug` to re-enable them.
+
+---
 
 ## License
 

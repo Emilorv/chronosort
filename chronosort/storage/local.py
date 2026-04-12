@@ -1,0 +1,82 @@
+import os
+import shutil
+from pathlib import Path
+
+from chronosort.storage.base import FileStore
+
+
+class LocalFileStore(FileStore):
+    def exists(self, path: Path) -> bool:
+        return path.exists()
+
+    def size(self, path: Path) -> int:
+        return path.stat().st_size
+
+    def mkdir(self, path: Path) -> None:
+        path.mkdir(parents=True, exist_ok=True)
+
+    def copy(self, source: Path, destination: Path) -> None:
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(str(source), str(destination))
+
+    def move(self, source: Path, destination: Path) -> None:
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.move(str(source), str(destination))
+
+    def delete(self, path: Path) -> None:
+        path.unlink()
+
+    def unique_destination(self, destination: Path) -> Path:
+        if not destination.exists():
+            return destination
+        stem = destination.stem
+        suffix = destination.suffix
+        parent = destination.parent
+        counter = 1
+        while True:
+            candidate = parent / f"{stem}_{counter}{suffix}"
+            if not candidate.exists():
+                return candidate
+            counter += 1
+
+    def clean_empty_dirs(self, root: Path) -> tuple[int, int]:
+        removed = 0
+        skipped = 0
+        for dirpath, _, _ in os.walk(str(root), topdown=False):
+            if dirpath == str(root):
+                continue
+            if not os.listdir(dirpath):
+                try:
+                    os.rmdir(dirpath)
+                    removed += 1
+                except PermissionError:
+                    skipped += 1
+        return removed, skipped
+
+
+class DryRunFileStore(LocalFileStore):
+    """Lecture réelle, écriture simulée. Les destinations "créées" pendant le run
+    sont mémorisées pour que unique_destination() les voie."""
+
+    def __init__(self):
+        self._virtual_created: set[Path] = set()
+
+    def exists(self, path: Path) -> bool:
+        if path in self._virtual_created:
+            return True
+        return super().exists(path)
+
+    def mkdir(self, path: Path) -> None:
+        self._virtual_created.add(path)
+
+    def copy(self, source: Path, destination: Path) -> None:
+        self._virtual_created.add(destination)
+
+    def move(self, source: Path, destination: Path) -> None:
+        self._virtual_created.add(destination)
+
+    def delete(self, path: Path) -> None:
+        self._virtual_created.discard(path)
+
+    def clean_empty_dirs(self, root: Path) -> tuple[int, int]:
+        return (0, 0)
