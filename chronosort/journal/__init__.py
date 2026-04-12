@@ -1,3 +1,3 @@
-from chronosort.journal.store import Journal, NullJournal, JournalEntry, JournalStatus
+from chronosort.journal.store import Journal, JournalEntry, JournalStatus, NullJournal
 
 __all__ = ["Journal", "NullJournal", "JournalEntry", "JournalStatus"]

@@ -5,7 +5,6 @@ from chronosort.core.clock import Clock
 from chronosort.core.models import Confidence, DateResult, DateSource, MediaFile
 from chronosort.extractors.base import DateExtractor, is_valid_date, register
 
-
 _PDF_DATE_RE = re.compile(
     r"D?:?(?P<Y>\d{4})(?P<m>\d{2})?(?P<d>\d{2})?(?P<H>\d{2})?(?P<M>\d{2})?(?P<S>\d{2})?"
 )

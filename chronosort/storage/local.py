@@ -80,3 +80,19 @@ class DryRunFileStore(LocalFileStore):
 
     def clean_empty_dirs(self, root: Path) -> tuple[int, int]:
         return (0, 0)
+
+    def unique_destination(self, destination: Path) -> Path:
+        # Utilise self.exists() pour voir les chemins virtuellement créés
+        # pendant le dry-run, sinon deux fichiers pourraient sembler vouloir
+        # atterrir au même endroit.
+        if not self.exists(destination):
+            return destination
+        stem = destination.stem
+        suffix = destination.suffix
+        parent = destination.parent
+        counter = 1
+        while True:
+            candidate = parent / f"{stem}_{counter}{suffix}"
+            if not self.exists(candidate):
+                return candidate
+            counter += 1

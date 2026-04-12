@@ -8,6 +8,16 @@ dist/
 build/
 *.egg
 
+# Test / coverage / lint caches
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.tox/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+
 # Virtual environments
 venv/
 .venv/

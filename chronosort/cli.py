@@ -4,9 +4,9 @@ import sys
 from pathlib import Path
 
 from chronosort import __version__
-from chronosort.config import SortConfig, ResumeConfig, UndoConfig
-from chronosort.user_config import default_config_path, load as load_user_config
-
+from chronosort.config import ResumeConfig, SortConfig, UndoConfig
+from chronosort.user_config import default_config_path
+from chronosort.user_config import load as load_user_config
 
 _NOISY_LOGGERS = ("hachoir", "pypdf", "PIL")
 

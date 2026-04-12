@@ -39,9 +39,10 @@ E:\Sorted\
 For each file, chronosort tries these sources, in order. The first one that works wins:
 
 1. **Inside the file** — EXIF for photos, container metadata for videos, `/CreationDate` for PDFs, `docProps/core.xml` for Word/Excel/PowerPoint.
-2. **From the filename** — recognises common patterns like `IMG-20240121-WA0158.jpg` (WhatsApp), `20170713_141001.mp4` (Samsung), `Screenshot_20230602-001930_...` (Android), ISO dates, Unix timestamps.
-3. **From the file system** — the oldest of modification date / creation date / birth date.
-4. **Quarantine** — if the only thing we have is a "modified yesterday" date on an obviously old file (classic symptom of a recent download or sync), we don't trust it. The file goes to `_unknown/` instead of polluting the current month.
+2. **Google Takeout sidecar** — if a Google Takeout `.json` sits next to the media (e.g. `IMG_1234.jpg.json`), its `photoTakenTime` is used. The `.json` itself is **never** copied to your sorted folder — we only read it for the date.
+3. **From the filename** — recognises common patterns like `IMG-20240121-WA0158.jpg` (WhatsApp), `20170713_141001.mp4` (Samsung), `Screenshot_20230602-001930_...` (Android), ISO dates, Unix timestamps.
+4. **From the file system** — the oldest of modification date / creation date / birth date.
+5. **Quarantine** — if the only thing we have is a "modified yesterday" date on an obviously old file (classic symptom of a recent download or sync), we don't trust it. The file goes to `_unknown/` instead of polluting the current month.
 
 ### Install it (Windows / macOS / Linux)
 

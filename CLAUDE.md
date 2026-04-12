@@ -27,12 +27,17 @@ On Windows the `chronosort` entry-point binary is installed in `Scripts/` which 
 ### Tests
 
 ```bash
-python -m pytest               # full suite
-python -m pytest tests/test_filename_extractor.py::test_filename_extractor_parses_unix_ms  # single test
-python -m pytest -k quarantine # by keyword
+python -m pytest                                  # full suite
+python -m pytest tests/test_filename_extractor.py # one file
+python -m pytest -k quarantine                    # by keyword
+python -m pytest --cov=chronosort --cov-report=term-missing   # with coverage
 ```
 
-Config lives in `pyproject.toml` under `[tool.pytest.ini_options]`. `tests/conftest.py` provides a `clock` fixture (FixedClock at 2026-04-12) and a `sample_files` fixture that writes a curated set of filenames into `tmp_path/src`.
+Config lives in `pyproject.toml` under `[tool.pytest.ini_options]` and `[tool.coverage.*]`. `tests/conftest.py` provides a `clock` fixture (FixedClock at 2026-04-12) and a `sample_files` fixture that writes a curated set of filenames into `tmp_path/src`. Target coverage is ≥90%; the only uncovered code is ABC method stubs and `__main__.py` guard blocks.
+
+### CI
+
+GitHub Actions workflow at `.github/workflows/ci.yml` runs on push/PR to `master`. It exercises the matrix Ubuntu/Windows/macOS × Python 3.10/3.11/3.12 and fails on ruff errors or any failing test. Coverage XML is uploaded as an artifact on the Ubuntu+3.12 leg.
 
 ### Lint
 
@@ -66,7 +71,9 @@ Inside `Sorter.run()`:
 
 ### Extractor priorities (lower = earlier)
 
-EXIF=10, Video=15, PDF=18, Office=18, Filename=20, Quarantine=50, Filesystem=100.
+EXIF=10, Sidecar=12, Video=15, PDF=18, Office=18, Filename=20, Quarantine=50, Filesystem=100.
+
+The **Sidecar** extractor reads Google Takeout `.json` files neighbouring a media (`IMG.jpg.json`, `IMG.jpg.supplemental-metadata.json`, `IMG.json`). These `.json` files are also detected as sidecars in `Sorter._collect_files` (via `is_takeout_sidecar_for_peer`) and excluded from the operations list — they never appear in the destination.
 
 The **Quarantine** extractor is deliberately placed after the reliable sources but before the filesystem fallback. It returns `DateResult.unknown()` (no datetime) when `mtime` is within `quarantine_days` (default 30) — this routes the file to `_unknown/` instead of dumping it in the current month. This is the central feature that makes chronosort robust against freshly-downloaded batches with stale-looking mtimes.
 

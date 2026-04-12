@@ -16,8 +16,8 @@ class VideoMetadataExtractor(DateExtractor):
 
     def extract(self, file: MediaFile, clock: Clock) -> DateResult | None:
         try:
-            from hachoir.parser import createParser
             from hachoir.metadata import extractMetadata
+            from hachoir.parser import createParser
         except ImportError:
             return None
 

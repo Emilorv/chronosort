@@ -4,7 +4,6 @@ from pathlib import Path
 from chronosort.dedup.hasher import ChunkedHasher
 from chronosort.storage.base import FileStore
 
-
 PARTIAL_HASH_BYTES = 1048576  # 1 Mo
 
 

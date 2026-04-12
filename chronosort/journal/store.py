@@ -1,9 +1,10 @@
 import json
+from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import datetime
 from enum import Enum
 from pathlib import Path
-from typing import IO, Iterator
+from typing import IO
 
 from chronosort.operations.base import FileOperation, deserialize
 

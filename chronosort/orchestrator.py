@@ -1,7 +1,7 @@
+from collections.abc import Iterable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Iterable
 
 from chronosort.config import SortConfig
 from chronosort.core.clock import Clock, SystemClock
@@ -125,25 +125,36 @@ class Sorter:
         de source, on exclut les fichiers qui seraient déjà dans destination
         (cas: source == destination). Si destination est un parent de source
         (cas: re-tri d'un sous-dossier vers son parent), on ne filtre rien car
-        rglob garantit déjà qu'on ne voit que les fichiers sous source."""
-        files: list[MediaFile] = []
+        rglob garantit déjà qu'on ne voit que les fichiers sous source.
+
+        Les sidecars Google Takeout (.json adjacents à un média) sont détectés
+        et exclus: leur contenu sert juste à dater le média via
+        GoogleTakeoutSidecarExtractor, on ne les copie pas dans la destination.
+        """
+        from chronosort.extractors.sidecar import is_takeout_sidecar_for_peer
+
         src_resolved = source.resolve()
         dest_resolved = destination.resolve()
-
-        # destination est-elle un ancêtre ou égale à source ?
         destination_contains_source = (
             src_resolved == dest_resolved
             or dest_resolved in src_resolved.parents
         )
-
         dest_str = str(dest_resolved)
+
+        all_paths: list[Path] = []
         for path in source.rglob("*"):
             if not path.is_file():
                 continue
             if not destination_contains_source and str(path.resolve()).startswith(dest_str):
                 continue
-            files.append(MediaFile(path=path))
-        return files
+            all_paths.append(path)
+
+        paths_set = set(all_paths)
+        sidecars = {p for p in all_paths if is_takeout_sidecar_for_peer(p, paths_set)}
+        if sidecars:
+            print(f"🔗 {len(sidecars)} sidecar(s) Takeout détecté(s) et exclu(s) du tri")
+
+        return [MediaFile(path=p) for p in all_paths if p not in sidecars]
 
     def _extract_dates(self, files: list[MediaFile]) -> Iterable[tuple[MediaFile, DateResult]]:
         workers = self.config.workers
@@ -152,7 +163,7 @@ class Sorter:
                 yield mf, self._extract_one(mf)
             return
         with ThreadPoolExecutor(max_workers=workers) as ex:
-            for mf, result in zip(files, ex.map(self._extract_one, files)):
+            for mf, result in zip(files, ex.map(self._extract_one, files), strict=False):
                 yield mf, result
 
     def _extract_one(self, file: MediaFile) -> DateResult:

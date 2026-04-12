@@ -31,7 +31,7 @@ exif = ["Pillow>=9.0"]
 video = ["hachoir>=3.2"]
 pdf = ["pypdf>=4.0"]
 all = ["Pillow>=9.0", "hachoir>=3.2", "pypdf>=4.0"]
-dev = ["pytest>=7.0", "ruff>=0.4", "Pillow>=9.0", "hachoir>=3.2", "pypdf>=4.0"]
+dev = ["pytest>=7.0", "pytest-cov>=4.0", "ruff>=0.4", "Pillow>=9.0", "hachoir>=3.2", "pypdf>=4.0"]
 
 [project.scripts]
 chronosort = "chronosort.cli:main"
@@ -58,3 +58,17 @@ ignore = ["E501"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra -q"
+
+[tool.coverage.run]
+branch = true
+source = ["chronosort"]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = false
+exclude_lines = [
+    "pragma: no cover",
+    "raise NotImplementedError",
+    "if __name__ == .__main__.:",
+    "if TYPE_CHECKING:",
+]

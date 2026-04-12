@@ -4,7 +4,6 @@ from datetime import datetime, timedelta
 from chronosort.core.clock import Clock
 from chronosort.core.models import DateResult, MediaFile
 
-
 MIN_VALID_YEAR = 1995
 
 
@@ -58,10 +57,12 @@ def build_pipeline(
     from chronosort.extractors.office import OfficeMetadataExtractor
     from chronosort.extractors.pdf import PdfMetadataExtractor
     from chronosort.extractors.quarantine import QuarantineExtractor
+    from chronosort.extractors.sidecar import GoogleTakeoutSidecarExtractor
     from chronosort.extractors.video import VideoMetadataExtractor
 
     pipeline: list[DateExtractor] = [
         ExifExtractor(),
+        GoogleTakeoutSidecarExtractor(),
         VideoMetadataExtractor(),
         PdfMetadataExtractor(),
         OfficeMetadataExtractor(),

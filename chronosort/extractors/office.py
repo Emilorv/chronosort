@@ -6,7 +6,6 @@ from chronosort.core.clock import Clock
 from chronosort.core.models import Confidence, DateResult, DateSource, MediaFile
 from chronosort.extractors.base import DateExtractor, is_valid_date, register
 
-
 _CORE_XML_PATH = "docProps/core.xml"
 _NS = {
     "dcterms": "http://purl.org/dc/terms/",

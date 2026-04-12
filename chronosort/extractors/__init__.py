@@ -1,5 +1,3 @@
-from chronosort.extractors.base import DateExtractor, EXTRACTOR_REGISTRY, register
-
 # Imports triggent l'auto-enregistrement via @register
 from chronosort.extractors import (  # noqa: F401
     exif,
@@ -8,7 +6,9 @@ from chronosort.extractors import (  # noqa: F401
     office,
     pdf,
     quarantine,
+    sidecar,
     video,
 )
+from chronosort.extractors.base import EXTRACTOR_REGISTRY, DateExtractor, register
 
 __all__ = ["DateExtractor", "EXTRACTOR_REGISTRY", "register"]
