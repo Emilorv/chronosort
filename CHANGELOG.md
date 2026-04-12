@@ -4,16 +4,21 @@ All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [Unreleased]
+## [0.4.0] - 2026-04-12
 
 ### Added
 - **Google Takeout sidecar extractor** — reads `photoTakenTime` from the `.json` shipped alongside each media in Google Takeout exports. Handles the three naming conventions (`<media>.json`, `<media>.supplemental-metadata.json`, `<stem>.json`). Sidecar `.json` files themselves are detected and excluded from the destination — only the media is sorted.
+- **Test suite expanded from 29 to 176 tests** across 20 files, with `pytest-cov` reaching 91% coverage.
+- **GitHub Actions CI** — Ubuntu/Windows/macOS matrix (reduced to stay affordable on private repos), ruff + pytest, `concurrency` cancels obsolete builds.
+- `.gitattributes` to normalise line endings and silence CRLF warnings.
 
 ### Fixed
 - `__version__` in `chronosort/__init__.py` was out of sync with `pyproject.toml`. The project version is now declared as `dynamic` in `pyproject.toml` and read from `__init__.py` by hatchling — a single source of truth.
 - `_collect_files` no longer filters out every file when the source is nested inside the destination (e.g., re-sorting `sorted/2026-03` into `sorted/`).
 - Files already at their correct destination folder are now marked as `SkipOperation` with reason `already-sorted` instead of failing with `SameFileError`.
-- Third-party library noise (`hachoir` autofix warnings, `pypdf`, `Pillow`) is silenced by default. Use `--debug` to re-enable.
+- `DryRunFileStore.unique_destination` now honours its virtual state so dry-run output matches what a real run would produce (two files with the same name no longer collide silently).
+- Third-party library noise (`hachoir` autofix warnings on stdout, `pypdf`, `Pillow`) is silenced by default. Use `--debug` to re-enable.
+
 
 ## [0.3.0]
 
