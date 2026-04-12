@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "chronosort"
-version = "0.3.0"
+dynamic = ["version"]
 description = "Sort files into a clean YYYY-MM structure using EXIF, video/PDF/Office metadata, filename parsing, and filesystem dates."
 readme = "README.md"
 license = { file = "LICENSE" }
@@ -40,6 +40,9 @@ chronosort = "chronosort.cli:main"
 Homepage = "https://github.com/hatimmrabet/chronosort"
 Repository = "https://github.com/hatimmrabet/chronosort"
 Issues = "https://github.com/hatimmrabet/chronosort/issues"
+
+[tool.hatch.version]
+path = "chronosort/__init__.py"
 
 [tool.hatch.build.targets.wheel]
 packages = ["chronosort"]
