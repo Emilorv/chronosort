@@ -39,17 +39,36 @@ class LocalFileStore(FileStore):
                 return candidate
             counter += 1
 
-    def clean_empty_dirs(self, root: Path) -> tuple[int, int]:
+    def clean_empty_dirs(
+        self, root: Path, ignorable_names: frozenset[str] | set[str] | None = None
+    ) -> tuple[int, int]:
         removed = 0
         skipped = 0
+        ignorable = set(ignorable_names) if ignorable_names else set()
         for dirpath, _, _ in os.walk(str(root), topdown=False):
             if dirpath == str(root):
                 continue
-            if not os.listdir(dirpath):
+            try:
+                entries = os.listdir(dirpath)
+            except OSError:
+                skipped += 1
+                continue
+
+            # Si toutes les entrées restantes sont des fichiers ignorables, on les
+            # supprime pour libérer le dossier.
+            if entries and ignorable and all(e in ignorable for e in entries):
+                try:
+                    for entry in entries:
+                        os.remove(os.path.join(dirpath, entry))
+                    entries = []
+                except OSError:
+                    pass  # on laissera le rmdir échouer plus bas
+
+            if not entries:
                 try:
                     os.rmdir(dirpath)
                     removed += 1
-                except PermissionError:
+                except OSError:
                     skipped += 1
         return removed, skipped
 
@@ -78,7 +97,9 @@ class DryRunFileStore(LocalFileStore):
     def delete(self, path: Path) -> None:
         self._virtual_created.discard(path)
 
-    def clean_empty_dirs(self, root: Path) -> tuple[int, int]:
+    def clean_empty_dirs(
+        self, root: Path, ignorable_names: frozenset[str] | set[str] | None = None
+    ) -> tuple[int, int]:
         return (0, 0)
 
     def unique_destination(self, destination: Path) -> Path:

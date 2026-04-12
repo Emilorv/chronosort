@@ -4,6 +4,45 @@ All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.5.0] - 2026-04-12
+
+### Added
+- **`--prefer-filename` flag** — promotes the filename extractor to priority 5 (before EXIF) for the duration of the run. Strict regex patterns make filename matches reliable; non-matches fall through to the normal metadata extractors. Main benefit: on phone dumps where filenames already carry the date, no file is opened just to read EXIF/hachoir/pypdf. 10–40× speedup on video-heavy corpora.
+- **`--takeout` flag** — promotes the Google Takeout sidecar extractor to priority 3 (before EXIF). Optimised for Google Takeout exports where `photoTakenTime` in the `.json` is the authoritative date; EXIF is often stripped or altered by Google's pipeline.
+- The two flags are **mutually exclusive**, enforced both in `SortConfig.__post_init__` and via `argparse.add_mutually_exclusive_group()`.
+
+### Unchanged
+- Default pipeline priorities stay as in 0.4.x: EXIF → Sidecar → Video → PDF/Office → Filename → Quarantine → Filesystem. Add a flag only if your corpus benefits from it.
+
+### Fixed — Google Takeout robustness
+- **Truncated sidecars** — Google shortens long filenames and `.supplemental-metadata.json` becomes `.supple.json` or similar. `find_takeout_sidecar` now falls back to a (cached) directory scan for `<media>.*.json` patterns, and `is_takeout_sidecar_for_peer` strips suffix segments progressively. On a real 53k-file Takeout this recovered 1127 previously-orphaned sidecars.
+- **Album-level JSONs** — files like `métadonnées.json`, `metadata.json`, or any `.json` containing `photoTakenTime`/`albumData` are now identified and excluded from the destination. The new `is_takeout_json()` wraps peer matching + known-name detection + a 4KB content sniff.
+- **Per-directory scan cache** in `GoogleTakeoutSidecarExtractor` so large Takeouts with thousands of photos per album don't re-scan the same folder per photo.
+
+### Added — Live feedback and phase-aware UX
+- **Spinner** during silent phases (scan, sidecar filtering, planning) so the terminal never looks frozen. Five distinct phases are now visible: Scan → Sidecar filter → Extraction → Planning → Execution.
+- **Live counter with ETA** during extraction and execution, with a sliding-window throughput calculation (files/s, ETA in seconds/minutes).
+- New `chronosort/progress.py` with `Spinner` context manager + `format_duration`, `format_bytes`, `format_count` helpers.
+- New events on the bus: `SCAN_PHASE_STARTED/DONE`, `SIDECAR_FILTER_STARTED/DONE`, `EXTRACTION_PHASE_STARTED/DONE`, `PLANNING_PHASE_STARTED/DONE`, `EXECUTION_PHASE_STARTED/DONE`, `FILE_EXTRACTED`, `EXTRACTOR_TIMED`.
+- `ProgressReporter` rewritten to handle multi-phase counters (old constructor `total=...` removed; total is now derived from phase events).
+
+### Added — Performance report after the run
+- New `PerformanceReporter` prints an `⏱️ PERFORMANCE` block after the `RÉSUMÉ`:
+  - Wall-clock duration per phase + throughput (files/s, MB/s during execution)
+  - Total data volume and average file size
+  - Top 5 most expensive extractors (total time + ms/call + call count)
+- Each `extractor.extract()` call is timed in `Sorter._extract_one` and published via `EXTRACTOR_TIMED`.
+
+### Added — Sidecar cleanup in `--move` mode
+- When `--move` is active and a media has a Google Takeout sidecar, the sidecar is deleted from the source after the move succeeds. This unblocks `--clean-empty` on Takeout album folders.
+- In `--copy` mode (default), the sidecar is preserved with the original.
+- If the move fails, the sidecar is preserved so a retry still has the date information available.
+- `LocalFileStore.clean_empty_dirs` accepts `ignorable_names={"métadonnées.json", "metadata.json"}` and removes those album descriptors if they're the only thing left before attempting `rmdir`.
+
+### Changed
+- Header output uses a consistent label-colon-value format with aligned columns (`Source`, `Destination`, `Mode`, `Workers`, `Noms fichier`, `Takeout`, `Quarantaine`, `Dry-run`, `Journal`).
+- `DryRunFileStore.unique_destination` already honoured virtual state (0.4.0 fix); no change here.
+
 ## [0.4.1] - 2026-04-12
 
 ### Fixed

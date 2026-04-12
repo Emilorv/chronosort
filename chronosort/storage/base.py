@@ -29,5 +29,14 @@ class FileStore(ABC):
         """Si `destination` existe, retourne un chemin libre avec suffixe _1, _2, ..."""
 
     @abstractmethod
-    def clean_empty_dirs(self, root: Path) -> tuple[int, int]:
-        """Supprime les dossiers vides sous `root`. Retourne (removed, skipped)."""
+    def clean_empty_dirs(
+        self, root: Path, ignorable_names: frozenset[str] | set[str] | None = None
+    ) -> tuple[int, int]:
+        """Supprime les dossiers vides sous `root`.
+
+        Si `ignorable_names` est fourni, un dossier est considéré vide même s'il
+        ne contient que des fichiers dont le nom est dans ce set (ex: album-level
+        `métadonnées.json` des Takeout). Ces fichiers sont supprimés avant le dossier.
+
+        Retourne (removed, skipped).
+        """

@@ -25,7 +25,7 @@ except ImportError:  # pragma: no cover - fallback Python 3.10
 _ALLOWED_KEYS = {
     "move", "dry_run", "no_duplicates", "delete_duplicates", "clean_empty",
     "verbose", "use_filename_dates", "quarantine_enabled", "quarantine_days",
-    "workers", "journal_dir",
+    "workers", "journal_dir", "prefer_filename", "takeout",
 }
 
 

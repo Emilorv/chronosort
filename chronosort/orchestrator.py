@@ -1,3 +1,4 @@
+import time
 from collections.abc import Iterable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
@@ -18,8 +19,18 @@ from chronosort.operations import (
     SkipOperation,
 )
 from chronosort.operations.base import OperationStatus
-from chronosort.reporter import ProgressReporter, StatsReporter, VerboseLogger
+from chronosort.progress import Spinner, format_count
+from chronosort.reporter import (
+    PerformanceReporter,
+    ProgressReporter,
+    StatsReporter,
+    VerboseLogger,
+)
 from chronosort.storage import DryRunFileStore, FileStore, LocalFileStore
+
+# Fichiers Google Takeout album-level qu'on supprime en fin de run quand
+# --clean-empty est actif : ils bloquent la suppression de dossiers sinon vides.
+_ALBUM_LEVEL_JSONS = frozenset({"métadonnées.json", "metadata.json"})
 
 
 @dataclass
@@ -28,6 +39,7 @@ class PlannedOp:
     date: DateResult
     folder: str
     operation: FileOperation
+    sidecar_cleanup: Path | None = None  # defined only in --move mode
 
 
 class Sorter:
@@ -50,6 +62,7 @@ class Sorter:
         self.journal = journal
         self.bus = bus
         self.clock = clock
+        self._sidecar_map: dict[Path, Path] = {}
 
     @classmethod
     def from_config(cls, config: SortConfig) -> "Sorter":
@@ -58,6 +71,8 @@ class Sorter:
             use_filename_dates=config.use_filename_dates,
             quarantine_enabled=config.quarantine_enabled,
             quarantine_days=config.quarantine_days,
+            prefer_filename=config.prefer_filename,
+            takeout=config.takeout,
         )
         dedup = DuplicateIndex(store=store)
         bus = EventBus()
@@ -82,57 +97,91 @@ class Sorter:
 
     def run(self) -> int:
         cfg = self.config
-        files = self._collect_files(cfg.source, cfg.destination)
-        if not files:
+        self._print_header()
+
+        # Phase 1: scan + sidecar filter (avec spinners pour phases sans total)
+        use_spinner = not cfg.verbose
+        self.bus.publish(Events.SCAN_PHASE_STARTED)
+        with Spinner("Scan du dossier source", enabled=use_spinner) as sp:
+            raw_paths = self._scan_source(cfg.source, cfg.destination)
+            sp.update(f"{format_count(len(raw_paths))} fichiers")
+        self.bus.publish(Events.SCAN_PHASE_DONE, count=len(raw_paths))
+
+        if not raw_paths:
             print("⚠️  Aucun fichier trouvé dans le dossier source.")
             return 0
 
+        self.bus.publish(Events.SIDECAR_FILTER_STARTED)
+        with Spinner("Détection des sidecars Takeout", enabled=use_spinner) as sp:
+            files, sidecar_map = self._filter_sidecars(raw_paths)
+            sp.update(f"{format_count(len(sidecar_map))} sidecars, "
+                      f"{format_count(len(files))} médias à trier")
+        self.bus.publish(Events.SIDECAR_FILTER_DONE,
+                         sidecars=len(sidecar_map), media=len(files))
+        self._sidecar_map = sidecar_map
+
+        if not files:
+            print("⚠️  Aucun média à trier après filtrage.")
+            return 0
+
+        # Reporters (on les attache AVANT les phases qui publient des events)
         stats = StatsReporter()
         stats.attach(self.bus)
-        progress = ProgressReporter(total=len(files), verbose=cfg.verbose)
+        perf = PerformanceReporter()
+        perf.attach(self.bus)
+        progress = ProgressReporter(verbose=cfg.verbose)
         progress.attach(self.bus)
         if cfg.verbose:
             VerboseLogger().attach(self.bus)
 
-        self._print_header(len(files))
+        total = len(files)
 
-        dated = list(self._extract_dates(files))
+        # Phase 2: extraction avec compteur live
+        self.bus.publish(Events.EXTRACTION_PHASE_STARTED, total=total)
+        dated: list[tuple[MediaFile, DateResult]] = []
+        for i, (mf, result) in enumerate(self._extract_dates(files), 1):
+            dated.append((mf, result))
+            self.bus.publish(Events.FILE_EXTRACTED, index=i, total=total,
+                             source=result.source.value)
+        self.bus.publish(Events.EXTRACTION_PHASE_DONE, total=total)
 
-        planned = [self._plan(mf, result) for mf, result in dated]
+        # Phase 3: planification (rapide mais pas instantanée sur gros volumes)
+        self.bus.publish(Events.PLANNING_PHASE_STARTED, total=total)
+        with Spinner("Planification des opérations", enabled=use_spinner) as sp:
+            planned = [self._plan(mf, result) for mf, result in dated]
+            sp.update(f"{format_count(len(planned))} opérations")
+        self.bus.publish(Events.PLANNING_PHASE_DONE, total=len(planned))
 
+        # Phase 4: exécution avec compteur live + ETA
+        self.bus.publish(Events.EXECUTION_PHASE_STARTED, total=len(planned))
         try:
             for op in planned:
                 self._execute(op)
         except KeyboardInterrupt:
             print("\n\n⛔ Interrompu par l'utilisateur.")
+        self.bus.publish(Events.EXECUTION_PHASE_DONE)
 
         self.bus.publish(Events.RUN_DONE)
 
+        # Phase 5: cleanup final
         if cfg.clean_empty and not cfg.dry_run:
-            removed, skipped = self.store.clean_empty_dirs(cfg.source)
-            print(f"  🧹 Dossiers vides supprimés: {removed}")
-            if skipped:
-                print(f"  🚫 Dossiers ignorés (accès refusé): {skipped}")
+            with Spinner("Nettoyage des dossiers vides", enabled=use_spinner) as sp:
+                removed, skipped = self.store.clean_empty_dirs(
+                    cfg.source, ignorable_names=_ALBUM_LEVEL_JSONS,
+                )
+                sp.update(f"{removed} supprimés, {skipped} ignorés")
 
         stats.print_summary(dry_run=cfg.dry_run)
+        perf.print_summary()
         self.journal.close()
         return 0
 
     # ---------- Étapes ----------
 
-    def _collect_files(self, source: Path, destination: Path) -> list[MediaFile]:
-        """Collecte les fichiers sous `source`. Si destination est *en dehors*
-        de source, on exclut les fichiers qui seraient déjà dans destination
-        (cas: source == destination). Si destination est un parent de source
-        (cas: re-tri d'un sous-dossier vers son parent), on ne filtre rien car
-        rglob garantit déjà qu'on ne voit que les fichiers sous source.
-
-        Les sidecars Google Takeout (.json adjacents à un média) sont détectés
-        et exclus: leur contenu sert juste à dater le média via
-        GoogleTakeoutSidecarExtractor, on ne les copie pas dans la destination.
-        """
-        from chronosort.extractors.sidecar import is_takeout_sidecar_for_peer
-
+    def _scan_source(self, source: Path, destination: Path) -> list[Path]:
+        """Liste les fichiers sous `source`. Si `destination` n'est ni `source`
+        ni un ancêtre de `source`, on exclut les fichiers tombant dans `destination`
+        (évite de re-traiter le résultat d'un run précédent)."""
         src_resolved = source.resolve()
         dest_resolved = destination.resolve()
         destination_contains_source = (
@@ -141,20 +190,40 @@ class Sorter:
         )
         dest_str = str(dest_resolved)
 
-        all_paths: list[Path] = []
+        paths: list[Path] = []
         for path in source.rglob("*"):
             if not path.is_file():
                 continue
             if not destination_contains_source and str(path.resolve()).startswith(dest_str):
                 continue
-            all_paths.append(path)
+            paths.append(path)
+        return paths
+
+    def _filter_sidecars(
+        self, all_paths: list[Path]
+    ) -> tuple[list[MediaFile], dict[Path, Path]]:
+        """Sépare sidecars Takeout (à exclure du tri) des médias (à trier).
+        Retourne aussi un mapping media_path → sidecar_path pour le cleanup en mode
+        `--move`.
+        """
+        from chronosort.extractors.sidecar import (
+            find_takeout_sidecar,
+            is_takeout_json,
+        )
 
         paths_set = set(all_paths)
-        sidecars = {p for p in all_paths if is_takeout_sidecar_for_peer(p, paths_set)}
-        if sidecars:
-            print(f"🔗 {len(sidecars)} sidecar(s) Takeout détecté(s) et exclu(s) du tri")
+        sidecars = {p for p in all_paths if is_takeout_json(p, paths_set)}
 
-        return [MediaFile(path=p) for p in all_paths if p not in sidecars]
+        media_paths = [p for p in all_paths if p not in sidecars]
+        # Build media→sidecar mapping (uses a shared dir_cache for performance)
+        dir_cache: dict[Path, list[str]] = {}
+        sidecar_map: dict[Path, Path] = {}
+        for media_path in media_paths:
+            sc = find_takeout_sidecar(media_path, dir_cache=dir_cache)
+            if sc is not None and sc in sidecars:
+                sidecar_map[media_path] = sc
+
+        return [MediaFile(path=p) for p in media_paths], sidecar_map
 
     def _extract_dates(self, files: list[MediaFile]) -> Iterable[tuple[MediaFile, DateResult]]:
         workers = self.config.workers
@@ -170,10 +239,13 @@ class Sorter:
         for extractor in self.extractors:
             if not extractor.supports(file):
                 continue
+            start = time.perf_counter()
             result = extractor.extract(file, self.clock)
+            elapsed_ms = (time.perf_counter() - start) * 1000
+            self.bus.publish(Events.EXTRACTOR_TIMED, extractor_name=extractor.name,
+                             duration_ms=elapsed_ms)
             if result is not None:
                 return result
-        # Dernier fallback théorique si quelqu'un désactive filesystem
         return DateResult.unknown()
 
     def _plan(self, file: MediaFile, result: DateResult) -> PlannedOp:
@@ -201,9 +273,12 @@ class Sorter:
         dest_path = self.store.unique_destination(dest_dir / file.path.name)
         if cfg.move:
             op = MoveOperation(source=file.path, destination=dest_path)
+            sidecar_cleanup = self._sidecar_map.get(file.path)
         else:
             op = CopyOperation(source=file.path, destination=dest_path)
-        return PlannedOp(file=file, date=result, folder=folder, operation=op)
+            sidecar_cleanup = None
+        return PlannedOp(file=file, date=result, folder=folder,
+                         operation=op, sidecar_cleanup=sidecar_cleanup)
 
     def _execute(self, planned: PlannedOp) -> None:
         self.bus.publish(
@@ -212,6 +287,13 @@ class Sorter:
             folder=planned.folder,
             path=str(planned.file.path),
         )
+        # Tenter de lire la taille pour les stats/perf avant exécution
+        size_bytes = 0
+        try:
+            size_bytes = self.store.size(planned.file.path)
+        except OSError:
+            pass
+
         self.journal.record_planned(planned.operation)
         result = planned.operation.execute(self.store)
         if result.status == OperationStatus.FAILED:
@@ -220,30 +302,53 @@ class Sorter:
                 description=planned.operation.describe(),
                 message=result.message,
                 source=planned.date.source.value,
+                size_bytes=size_bytes,
             )
             self.journal.record_failed(planned.operation, result.message)
-        else:
-            self.bus.publish(
-                Events.OPERATION_DONE,
-                description=planned.operation.describe(),
-                status=result.status.value,
-                source=planned.date.source.value,
-            )
-            self.journal.record_done(planned.operation)
+            return
 
-    def _print_header(self, total: int) -> None:
+        self.bus.publish(
+            Events.OPERATION_DONE,
+            description=planned.operation.describe(),
+            status=result.status.value,
+            source=planned.date.source.value,
+            size_bytes=size_bytes,
+        )
+        self.journal.record_done(planned.operation)
+
+        # Cleanup sidecar après move réussi
+        if planned.sidecar_cleanup is not None and result.status == OperationStatus.OK:
+            cleanup_op = DeleteOperation(target=planned.sidecar_cleanup)
+            self.journal.record_planned(cleanup_op)
+            cleanup_result = cleanup_op.execute(self.store)
+            if cleanup_result.status == OperationStatus.FAILED:
+                self.journal.record_failed(cleanup_op, cleanup_result.message)
+                # On ne remonte pas d'OPERATION_FAILED pour ne pas polluer les stats;
+                # c'est un nettoyage best-effort.
+            else:
+                self.journal.record_done(cleanup_op)
+
+    def _print_header(self) -> None:
         cfg = self.config
-        print(f"📁 Source:      {cfg.source}")
-        print(f"📂 Destination: {cfg.destination}")
-        print(f"📊 Fichiers:    {total}")
-        print(f"⚙️ Mode:        {'DÉPLACER' if cfg.move else 'COPIER'}")
-        print(f"🧵 Workers:     {cfg.workers}")
+
+        def line(icon: str, label: str, value: object) -> None:
+            # Label (avec `:`) padé à 13 colonnes, puis espace, puis valeur.
+            print(f"{icon} {label:<13} {value}")
+
+        line("📁", "Source:", cfg.source)
+        line("📂", "Destination:", cfg.destination)
+        line("⚙️", "Mode:", "DÉPLACER" if cfg.move else "COPIER")
+        line("🧵", "Workers:", cfg.workers)
         if cfg.use_filename_dates:
-            print("🏷️ Dates via noms de fichiers: activé")
+            line("🏷️", "Noms fichier:", "activé")
+        if cfg.prefer_filename:
+            line("⚡", "Filename 1er:", "avant EXIF/metadata")
+        if cfg.takeout:
+            line("🗂️", "Takeout:", "sidecar JSON prioritaire")
         if cfg.quarantine_enabled:
-            print(f"🛡️ Quarantaine mtime suspect: activée (seuil {cfg.quarantine_days}j)")
+            line("🛡️", "Quarantaine:", f"activée (seuil {cfg.quarantine_days}j)")
         if cfg.dry_run:
-            print("🔍 MODE DRY-RUN: Aucun fichier ne sera touché")
+            line("🔍", "Dry-run:", "aucun fichier ne sera touché")
         if isinstance(self.journal, Journal):
-            print(f"📝 Journal:     {self.journal.path}")
+            line("📝", "Journal:", self.journal.path)
         print("-" * 60)

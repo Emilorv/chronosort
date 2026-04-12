@@ -19,6 +19,8 @@ class SortConfig:
     journal_dir: Path | None = None
     folder_template: str = "{year}-{month:02d}"
     quarantine_folder: str = "_unknown"
+    prefer_filename: bool = False
+    takeout: bool = False
 
     def __post_init__(self):
         self.source = Path(self.source).resolve()
@@ -29,6 +31,8 @@ class SortConfig:
             raise ValueError("quarantine_days must be >= 0")
         if self.workers < 1:
             raise ValueError("workers must be >= 1")
+        if self.prefer_filename and self.takeout:
+            raise ValueError("prefer_filename and takeout are mutually exclusive")
 
 
 @dataclass

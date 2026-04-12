@@ -38,3 +38,20 @@ class Events:
     OPERATION_DONE = "operation.done"
     OPERATION_FAILED = "operation.failed"
     RUN_DONE = "run.done"
+
+    # Événements de phase (pour ProgressReporter + PerformanceReporter)
+    SCAN_PHASE_STARTED = "phase.scan.started"
+    SCAN_PHASE_DONE = "phase.scan.done"
+    SIDECAR_FILTER_STARTED = "phase.sidecar_filter.started"
+    SIDECAR_FILTER_DONE = "phase.sidecar_filter.done"
+    EXTRACTION_PHASE_STARTED = "phase.extraction.started"
+    EXTRACTION_PHASE_DONE = "phase.extraction.done"
+    PLANNING_PHASE_STARTED = "phase.planning.started"
+    PLANNING_PHASE_DONE = "phase.planning.done"
+    EXECUTION_PHASE_STARTED = "phase.execution.started"
+    EXECUTION_PHASE_DONE = "phase.execution.done"
+
+    # Granulaire: fichier extrait pendant extraction (avec index/total pour compteur live)
+    FILE_EXTRACTED = "file.extracted"
+    # Chrono par extracteur (payload: name, duration_ms)
+    EXTRACTOR_TIMED = "extractor.timed"

@@ -44,6 +44,8 @@ FILENAME_DATE_PATTERNS: list[tuple[re.Pattern, object]] = [
 @register
 class FilenameExtractor(DateExtractor):
     name = "filename"
+    # Priorité 20 par défaut (après EXIF/sidecar/video/pdf/office). `--prefer-filename`
+    # ou `--takeout` dans le CLI promeuvent ce classement via build_pipeline().
     priority = 20
 
     def extract(self, file: MediaFile, clock: Clock) -> DateResult | None:

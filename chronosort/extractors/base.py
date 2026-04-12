@@ -49,8 +49,21 @@ def build_pipeline(
     use_filename_dates: bool = True,
     quarantine_enabled: bool = True,
     quarantine_days: int = 30,
+    prefer_filename: bool = False,
+    takeout: bool = False,
 ) -> list[DateExtractor]:
-    """Instancie et ordonne les extracteurs actifs selon la config."""
+    """Instancie et ordonne les extracteurs actifs selon la config.
+
+    Modes (mutuellement exclusifs):
+      - `prefer_filename`: filename passe de 20 à 5 (avant EXIF) — utile pour
+        des dumps phone où le nom contient déjà la date et l'ouverture du
+        fichier serait du gaspillage.
+      - `takeout`: sidecar passe de 12 à 3 (avant tout) — optimisé pour
+        Google Takeout où `photoTakenTime` du JSON est la vérité-terrain.
+    """
+    if prefer_filename and takeout:
+        raise ValueError("prefer_filename and takeout are mutually exclusive")
+
     from chronosort.extractors.exif import ExifExtractor
     from chronosort.extractors.filename import FilenameExtractor
     from chronosort.extractors.filesystem import FilesystemExtractor
@@ -60,15 +73,21 @@ def build_pipeline(
     from chronosort.extractors.sidecar import GoogleTakeoutSidecarExtractor
     from chronosort.extractors.video import VideoMetadataExtractor
 
-    pipeline: list[DateExtractor] = [
-        ExifExtractor(),
-        GoogleTakeoutSidecarExtractor(),
-        VideoMetadataExtractor(),
-        PdfMetadataExtractor(),
-        OfficeMetadataExtractor(),
-    ]
+    exif = ExifExtractor()
+    sidecar = GoogleTakeoutSidecarExtractor()
+    video = VideoMetadataExtractor()
+    pdf = PdfMetadataExtractor()
+    office = OfficeMetadataExtractor()
+    filename = FilenameExtractor()
+
+    if takeout:
+        sidecar.priority = 3
+    if prefer_filename:
+        filename.priority = 5
+
+    pipeline: list[DateExtractor] = [exif, sidecar, video, pdf, office]
     if use_filename_dates:
-        pipeline.append(FilenameExtractor())
+        pipeline.append(filename)
     if quarantine_enabled:
         pipeline.append(QuarantineExtractor(quarantine_days=quarantine_days))
     pipeline.append(FilesystemExtractor())

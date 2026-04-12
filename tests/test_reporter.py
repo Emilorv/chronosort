@@ -77,26 +77,42 @@ def test_stats_reporter_dry_run_hint(capsys):
     assert "dry-run" in capsys.readouterr().out
 
 
-def test_progress_reporter_updates_counter(capsys):
+def test_progress_reporter_updates_counter_during_execution(capsys):
     bus = EventBus()
-    progress = ProgressReporter(total=3, verbose=False)
+    progress = ProgressReporter(verbose=False)
     progress.attach(bus)
+    bus.publish(Events.EXECUTION_PHASE_STARTED, total=3)
     bus.publish(Events.OPERATION_DONE)
     bus.publish(Events.OPERATION_DONE)
     bus.publish(Events.OPERATION_DONE)
-    bus.publish(Events.RUN_DONE)
+    bus.publish(Events.EXECUTION_PHASE_DONE)
     captured = capsys.readouterr()
-    assert "3/3" in captured.out
+    assert "3 / 3" in captured.out
+
+
+def test_progress_reporter_updates_during_extraction(capsys):
+    bus = EventBus()
+    progress = ProgressReporter(verbose=False)
+    progress.attach(bus)
+    bus.publish(Events.EXTRACTION_PHASE_STARTED, total=2)
+    bus.publish(Events.FILE_EXTRACTED, index=1, total=2, source="filename")
+    bus.publish(Events.FILE_EXTRACTED, index=2, total=2, source="filename")
+    bus.publish(Events.EXTRACTION_PHASE_DONE, total=2)
+    captured = capsys.readouterr()
+    assert "Extraction" in captured.out
+    assert "2 / 2" in captured.out
 
 
 def test_progress_reporter_silent_when_verbose(capsys):
     bus = EventBus()
-    progress = ProgressReporter(total=1, verbose=True)
+    progress = ProgressReporter(verbose=True)
     progress.attach(bus)
+    bus.publish(Events.EXECUTION_PHASE_STARTED, total=1)
     bus.publish(Events.OPERATION_DONE)
-    # Verbose mode suppresses the counter
     captured = capsys.readouterr()
-    assert "Progression" not in captured.out
+    # Verbose mode suppresses the counter
+    assert "/" not in captured.out
+    assert "⠋" not in captured.out
 
 
 def test_verbose_logger_prints_each_operation(capsys):

@@ -44,6 +44,13 @@ For each file, chronosort tries these sources, in order. The first one that work
 4. **From the file system** — the oldest of modification date / creation date / birth date.
 5. **Quarantine** — if the only thing we have is a "modified yesterday" date on an obviously old file (classic symptom of a recent download or sync), we don't trust it. The file goes to `_unknown/` instead of polluting the current month.
 
+You can **change the order** for specific corpora:
+
+- `--prefer-filename` → filename jumps to the top (before EXIF). Great for phone dumps where filenames are already reliable and opening every file is pure overhead.
+- `--takeout` → sidecar jumps to the absolute top (before EXIF and filename). Use when you re-sort a Google Takeout export — the `.json` sidecars are Google's ground-truth dates.
+
+These two flags are **mutually exclusive** (they'd contradict each other on the same file).
+
 ### Install it (Windows / macOS / Linux)
 
 ```bash
@@ -83,6 +90,28 @@ Speed things up with multiple workers:
 ```bash
 chronosort sort "D:\Messy stuff" "E:\Sorted" --workers 8
 ```
+
+### What you see while it runs
+
+Every phase gives you live feedback — you can always tell the tool is working, never guessing whether it crashed:
+
+```
+📁 Source:       D:\Messy stuff
+📂 Destination:  E:\Sorted
+⚙️ Mode:         DÉPLACER
+🧵 Workers:      8
+🏷️ Noms fichier: activé
+🗂️ Takeout:      sidecar JSON prioritaire
+🛡️ Quarantaine:  activée (seuil 30j)
+------------------------------------------------------------
+✓ Scan du dossier source (53 296 fichiers, 4.2s)
+✓ Détection des sidecars Takeout (26 296 sidecars, 27 000 médias à trier, 8.1s)
+🔎 Extraction des dates: 27 000 / 27 000  (953 /s)
+✓ Planification des opérations (27 000 opérations, 3.1s)
+🚚 Exécution: 8 732 / 27 000  (462 /s, ETA 39s)
+```
+
+At the end, a `⏱️ PERFORMANCE` report summarises durations per phase, throughput, total volume moved, and which extractors were most expensive — useful to understand where time actually went.
 
 ### Safety net: the journal
 
@@ -140,6 +169,8 @@ From then on, every run uses these defaults. CLI flags still override the file w
 | `--quarantine-days N` | Window considered "suspiciously recent" (default: 30) |
 | `--workers N` | Threads for extraction + hashing (default: 1) |
 | `--journal-dir DIR` | Record operations so they can be resumed or undone |
+| `--prefer-filename` | Try filename patterns before EXIF/metadata (fast for phone dumps) |
+| `--takeout` | Google Takeout mode: sidecar JSON takes absolute priority (mutex with `--prefer-filename`) |
 | `--config PATH` | Use a specific config file instead of `~/.chronosortrc.toml` |
 | `--debug` | Show internal library logs (hachoir, pypdf, Pillow) |
 

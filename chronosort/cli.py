@@ -87,6 +87,16 @@ def _build_parser() -> argparse.ArgumentParser:
     sort_p.add_argument("--journal-dir", dest="journal_dir", type=Path, default=None,
                         help="Dossier où écrire le journal transactionnel")
 
+    mode_group = sort_p.add_mutually_exclusive_group()
+    mode_group.add_argument("--prefer-filename", dest="prefer_filename",
+                            action="store_true", default=None,
+                            help="Teste le nom de fichier avant EXIF/metadata. "
+                                 "Rapide pour les dumps phone (Samsung/WhatsApp).")
+    mode_group.add_argument("--takeout", dest="takeout",
+                            action="store_true", default=None,
+                            help="Mode Google Takeout: le sidecar JSON passe en "
+                                 "priorité absolue (avant EXIF, filename, etc.).")
+
     resume_p = sub.add_parser("resume", help="Reprend un run interrompu depuis un journal")
     resume_p.add_argument("journal", type=Path)
 
@@ -103,6 +113,7 @@ _DEFAULTS = {
     "move": False, "dry_run": False, "no_duplicates": False, "delete_duplicates": False,
     "clean_empty": False, "verbose": False, "use_filename_dates": True,
     "quarantine_enabled": True, "quarantine_days": 30, "workers": 1, "journal_dir": None,
+    "prefer_filename": False, "takeout": False,
 }
 
 
@@ -130,6 +141,8 @@ def _resolve(args_namespace, user_defaults: dict) -> SortConfig:
         quarantine_days=pick("quarantine_days"),
         workers=pick("workers"),
         journal_dir=pick("journal_dir"),
+        prefer_filename=pick("prefer_filename"),
+        takeout=pick("takeout"),
     )
 
 
