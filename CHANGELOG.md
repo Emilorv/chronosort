@@ -4,6 +4,11 @@ All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.4.1] - 2026-04-12
+
+### Fixed
+- CI: bumped `actions/checkout@v4→v6`, `actions/setup-python@v5→v6`, `actions/upload-artifact@v4→v7` so the workflow runs natively on Node.js 24 instead of the deprecated Node.js 20. Silences the five deprecation warnings that appeared on every build.
+
 ## [0.4.0] - 2026-04-12
 
 ### Added
