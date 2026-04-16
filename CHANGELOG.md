@@ -4,6 +4,11 @@ All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.6.0] - 2026-04-16
+
+### Added
+- **`chronosort duplicates <folder>`** subcommand — scans a folder for duplicate files by name + size (no I/O reading by default, instant on large volumes). Optional `--verify` confirms with SHA-256 hash. Identifies the "original" via heuristic scoring (no copy suffixes, shorter name, older folder). Actions: `--delete` (remove duplicates, keep original), `--move-to DIR` (isolate duplicates). Filters: `--no-videos`, `--ext`, `--exclude-ext`, `--min-size`, `--max-size`. Output: text report or `--json`.
+
 ## [0.5.0] - 2026-04-12
 
 ### Added

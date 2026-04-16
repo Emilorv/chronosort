@@ -106,6 +106,38 @@ def _build_parser() -> argparse.ArgumentParser:
     inspect_p = sub.add_parser("inspect", help="Affiche la date détectée pour un/des fichiers")
     inspect_p.add_argument("paths", type=Path, nargs="+")
 
+    dup_p = sub.add_parser("duplicates",
+                           help="Trouve les doublons dans un dossier")
+    dup_p.add_argument("folder", type=Path)
+    dup_p.add_argument("--verify", action="store_true",
+                       help="Confirmer par hash SHA-256 (plus lent, zéro faux positif)")
+    dup_p.add_argument("--name-only", dest="name_only", action="store_true",
+                       help="Comparer par nom seul, ignorer la taille "
+                            "(utile quand un fichier a été compressé/ré-encodé)")
+    dup_p.add_argument("--no-videos", dest="no_videos", action="store_true",
+                       help="Exclure les vidéos du scan")
+    ext_group = dup_p.add_mutually_exclusive_group()
+    ext_group.add_argument("--ext", type=str, default=None,
+                           help="N'inclure que ces extensions (ex: jpg,png)")
+    ext_group.add_argument("--exclude-ext", dest="exclude_ext", type=str, default=None,
+                           help="Exclure ces extensions (ex: mp4,mov)")
+    dup_p.add_argument("--min-size", dest="min_size", type=str, default="0",
+                       help="Taille minimale (ex: 1K, 5M)")
+    dup_p.add_argument("--max-size", dest="max_size", type=str, default="0",
+                       help="Taille maximale (ex: 500M, 2G)")
+    dup_p.add_argument("--workers", type=int, default=1,
+                       help="Threads pour le hash (utilisé avec --verify)")
+    dup_p.add_argument("--verbose", action="store_true")
+    dup_p.add_argument("--json", dest="output_json", action="store_true",
+                       help="Exporter le rapport en JSON")
+    dup_p.add_argument("--dry-run", action="store_true",
+                       help="Avec --delete ou --move-to: montrer sans agir")
+    action_group = dup_p.add_mutually_exclusive_group()
+    action_group.add_argument("--delete", action="store_true",
+                              help="Supprimer les doublons (garder l'original)")
+    action_group.add_argument("--move-to", dest="move_to", type=Path, default=None,
+                              help="Déplacer les doublons vers ce dossier")
+
     return parser
 
 
@@ -194,6 +226,68 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "inspect":
         from chronosort.inspect import inspect
         return inspect([Path(p) for p in args.paths])
+
+    if args.command == "duplicates":
+        from chronosort.scanner import (
+            VIDEO_EXTENSIONS,
+            execute_delete,
+            execute_move,
+            format_json,
+            format_report,
+            parse_size,
+            scan_duplicates,
+        )
+
+        folder = Path(args.folder).resolve()
+        if not folder.exists():
+            print(f"❌ Le dossier n'existe pas: {folder}")
+            return 1
+
+        include_ext: set[str] | None = None
+        exclude_ext: set[str] | None = None
+        if args.ext:
+            include_ext = {f".{e.strip().lower().lstrip('.')}" for e in args.ext.split(",")}
+        if args.exclude_ext:
+            exclude_ext = {f".{e.strip().lower().lstrip('.')}" for e in args.exclude_ext.split(",")}
+        if args.no_videos:
+            exclude_ext = (exclude_ext or set()) | VIDEO_EXTENSIONS
+
+        groups = scan_duplicates(
+            folder,
+            verify=args.verify,
+            name_only=args.name_only,
+            include_ext=include_ext,
+            exclude_ext=exclude_ext,
+            min_size=parse_size(args.min_size),
+            max_size=parse_size(args.max_size),
+            workers=args.workers,
+            verbose=args.verbose or args.output_json,
+        )
+
+        if not groups:
+            print("✓ Aucun doublon trouvé.")
+            return 0
+
+        if args.output_json:
+            print(format_json(groups, folder))
+        else:
+            print(format_report(groups, folder))
+
+        if args.delete:
+            total_dups = sum(len(g.duplicates) for g in groups)
+            if total_dups > 100 and not args.dry_run:
+                resp = input(f"\n⚠️  {total_dups} fichiers à supprimer. Continuer? (oui/non): ")
+                if resp.strip().lower() not in ("oui", "o", "yes", "y"):
+                    print("Annulé.")
+                    return 0
+            deleted = execute_delete(groups, dry_run=args.dry_run)
+            if not args.dry_run:
+                print(f"\n✓ {deleted} doublon(s) supprimé(s).")
+        elif args.move_to:
+            moved = execute_move(groups, args.move_to, dry_run=args.dry_run)
+            if not args.dry_run:
+                print(f"\n✓ {moved} doublon(s) déplacé(s) vers {args.move_to}.")
+        return 0
 
     parser.print_help()
     return 1

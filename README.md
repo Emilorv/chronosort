@@ -130,6 +130,36 @@ chronosort undo ./journals/run-20260412-173615.jsonl
 
 Copy and move operations are fully reversible. Only `--delete-duplicates` is not — that one destroys data.
 
+### Find duplicates
+
+Scan a folder and find all files that have the same name and size (likely duplicates):
+
+```bash
+# Just list duplicates (nothing touched)
+chronosort duplicates "E:\Sorted"
+
+# Exclude heavy videos for a faster scan
+chronosort duplicates "E:\Sorted" --no-videos
+
+# Only check photos
+chronosort duplicates "E:\Sorted" --ext jpg,png,heic
+
+# Confirm with SHA-256 hash (slower, zero false positive)
+chronosort duplicates "E:\Sorted" --verify
+
+# Export as JSON for scripting
+chronosort duplicates "E:\Sorted" --json
+
+# Actually delete duplicates (keeps the original)
+chronosort duplicates "E:\Sorted" --delete --dry-run   # preview first
+chronosort duplicates "E:\Sorted" --delete              # for real
+
+# Move duplicates to a separate folder instead of deleting
+chronosort duplicates "E:\Sorted" --move-to "E:\Duplicates"
+```
+
+For each group of duplicates, chronosort guesses the "original" by preferring files without copy suffixes (`_1`, `(1)`, `_copy`, `-edited`), shorter filenames, and files in older-dated folders.
+
 ### Debug a single file
 
 Wondering why a specific file ends up somewhere you didn't expect? Ask chronosort:
@@ -171,6 +201,21 @@ From then on, every run uses these defaults. CLI flags still override the file w
 | `--journal-dir DIR` | Record operations so they can be resumed or undone |
 | `--prefer-filename` | Try filename patterns before EXIF/metadata (fast for phone dumps) |
 | `--takeout` | Google Takeout mode: sidecar JSON takes absolute priority (mutex with `--prefer-filename`) |
+
+**`duplicates` subcommand:**
+
+| Flag | Meaning |
+|---|---|
+| `--verify` | Confirm with SHA-256 hash (slower but zero false positive) |
+| `--no-videos` | Exclude video files from the scan |
+| `--ext jpg,png` | Only include these extensions |
+| `--exclude-ext mp4,mov` | Exclude these extensions |
+| `--min-size N` | Skip files smaller than N (accepts K, M, G suffixes) |
+| `--max-size N` | Skip files larger than N |
+| `--delete` | Delete duplicates, keep the original |
+| `--move-to DIR` | Move duplicates to a separate folder (mutex with `--delete`) |
+| `--json` | Output as JSON instead of text |
+| `--dry-run` | With `--delete` or `--move-to`: preview without touching |
 | `--config PATH` | Use a specific config file instead of `~/.chronosortrc.toml` |
 | `--debug` | Show internal library logs (hachoir, pypdf, Pillow) |
 
