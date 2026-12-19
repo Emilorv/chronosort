@@ -127,6 +127,7 @@ Reporters in `chronosort/reporter.py`, all attached by `Sorter.run()`:
 ## Gotchas
 
 - **Do not mutate `mtime` in tests.** The `sample_files` fixture creates files with `tmp_path.write_bytes(...)` so their mtime is "now" — which falls into the quarantine window at the default `quarantine_days=30`. Integration tests rely on this to validate the quarantine behaviour (see `test_sorter_disables_filename_dates`). When adding tests that need a specific mtime source, either disable quarantine via `quarantine_enabled=False` or `os.utime` the files to an older date.
+- **`unique_destination()` reserves what it returns.** Planning runs before execution, so the disk can't reveal that two same-named sources target the same folder; `LocalFileStore` keeps a case-folded `_reserved` set. Call it exactly once per planned file. `copy`/`move` raise `FileExistsError` rather than overwrite.
 - **`Sorter.from_config` picks the FileStore based on `dry_run`.** Dry-run uses `DryRunFileStore` which keeps a `_virtual_created` set so subsequent `unique_destination` calls correctly avoid collisions even though nothing is written to disk.
 - **Paths in operations are stored as absolute.** `SortConfig.__post_init__` resolves source/destination early. Journal entries roundtrip via `str(Path)` → `Path(...)` which is platform-dependent — journals produced on Windows won't undo on Linux and vice-versa.
 - **Commit style.** Terse, imperative subject line. Do **not** add `Co-Authored-By: Claude` or similar trailers — the repo owner explicitly does not want them.

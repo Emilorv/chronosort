@@ -5,7 +5,19 @@ from pathlib import Path
 from chronosort.storage.base import FileStore
 
 
+def _reservation_key(path: Path) -> str:
+    # Case-insensitive on purpose: Windows and macOS filesystems treat
+    # IMG.jpg and img.JPG as the same file, so they must not share a target.
+    return str(path).casefold()
+
+
 class LocalFileStore(FileStore):
+    def __init__(self):
+        # Destinations handed out by unique_destination() during this run.
+        # Planning happens before execution, so the disk alone cannot tell us
+        # that two same-named sources are headed for the same folder.
+        self._reserved: set[str] = set()
+
     def exists(self, path: Path) -> bool:
         return path.exists()
 
@@ -17,27 +29,32 @@ class LocalFileStore(FileStore):
 
     def copy(self, source: Path, destination: Path) -> None:
         destination.parent.mkdir(parents=True, exist_ok=True)
+        if destination.exists():
+            raise FileExistsError(f"Refusing to overwrite existing file: {destination}")
         shutil.copy2(str(source), str(destination))
 
     def move(self, source: Path, destination: Path) -> None:
         destination.parent.mkdir(parents=True, exist_ok=True)
+        if destination.exists():
+            raise FileExistsError(f"Refusing to overwrite existing file: {destination}")
         shutil.move(str(source), str(destination))
 
     def delete(self, path: Path) -> None:
         path.unlink()
 
+    def _is_taken(self, path: Path) -> bool:
+        return _reservation_key(path) in self._reserved or self.exists(path)
+
     def unique_destination(self, destination: Path) -> Path:
-        if not destination.exists():
-            return destination
-        stem = destination.stem
-        suffix = destination.suffix
-        parent = destination.parent
+        """Return a free path for `destination`, appending _1, _2, ... to the stem
+        if needed, and reserve it so later calls in the same run skip it."""
+        candidate = destination
         counter = 1
-        while True:
-            candidate = parent / f"{stem}_{counter}{suffix}"
-            if not candidate.exists():
-                return candidate
+        while self._is_taken(candidate):
+            candidate = destination.parent / f"{destination.stem}_{counter}{destination.suffix}"
             counter += 1
+        self._reserved.add(_reservation_key(candidate))
+        return candidate
 
     def clean_empty_dirs(
         self, root: Path, ignorable_names: frozenset[str] | set[str] | None = None
@@ -74,10 +91,11 @@ class LocalFileStore(FileStore):
 
 
 class DryRunFileStore(LocalFileStore):
-    """Lecture réelle, écriture simulée. Les destinations "créées" pendant le run
-    sont mémorisées pour que unique_destination() les voie."""
+    """Real reads, simulated writes. Destinations "created" during the run are
+    remembered so exists() reports them."""
 
     def __init__(self):
+        super().__init__()
         self._virtual_created: set[Path] = set()
 
     def exists(self, path: Path) -> bool:
@@ -101,19 +119,3 @@ class DryRunFileStore(LocalFileStore):
         self, root: Path, ignorable_names: frozenset[str] | set[str] | None = None
     ) -> tuple[int, int]:
         return (0, 0)
-
-    def unique_destination(self, destination: Path) -> Path:
-        # Utilise self.exists() pour voir les chemins virtuellement créés
-        # pendant le dry-run, sinon deux fichiers pourraient sembler vouloir
-        # atterrir au même endroit.
-        if not self.exists(destination):
-            return destination
-        stem = destination.stem
-        suffix = destination.suffix
-        parent = destination.parent
-        counter = 1
-        while True:
-            candidate = parent / f"{stem}_{counter}{suffix}"
-            if not self.exists(candidate):
-                return candidate
-            counter += 1

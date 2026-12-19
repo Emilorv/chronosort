@@ -9,6 +9,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Changed
 - All CLI output (summary, progress, help, prompts) is now in English. Confirmation prompts accept `yes`/`y`.
 
+### Fixed
+- **Same-named files overwrote each other** in real (non dry-run) runs: destinations were picked during planning, before anything was written, so every `IMG_1234.jpg` got the same target and only the last copy survived. Planned destinations are now reserved (case-insensitively), so copies become `IMG_1234_1.jpg`, `IMG_1234_2.jpg`, … `LocalFileStore.copy`/`move` also refuse to overwrite an existing file.
+
 ## [0.6.0] - 2026-04-16
 
 ### Added
