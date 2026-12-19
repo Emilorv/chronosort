@@ -254,6 +254,9 @@ class Sorter:
             folder = cfg.quarantine_folder
         else:
             folder = cfg.folder_template.format(year=result.dt.year, month=result.dt.month)
+        type_folder = cfg.type_folder(file.path)
+        if type_folder is not None:
+            folder = f"{type_folder}/{folder}"
 
         dest_dir = cfg.destination / folder
 
@@ -349,6 +352,14 @@ class Sorter:
             line("🛡️", "Quarantine:", f"enabled (threshold {cfg.quarantine_days}d)")
         if cfg.dry_run:
             line("🔍", "Dry-run:", "no files will be touched")
+        type_folders = [
+            f"{kind} → {name}/"
+            for kind, name in (("images", cfg.images_folder), ("videos", cfg.videos_folder),
+                               ("documents", cfg.documents_folder))
+            if name is not None
+        ]
+        if type_folders:
+            line("🗃️", "By type:", ", ".join(type_folders))
         if isinstance(self.journal, Journal):
             line("📝", "Journal:", self.journal.path)
         print("-" * 60)

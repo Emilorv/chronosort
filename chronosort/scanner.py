@@ -26,9 +26,6 @@ _COPY_INDICATORS = re.compile(
 
 _MONTH_FOLDER_RE = re.compile(r"^(\d{4})-(\d{2})$")
 
-VIDEO_EXTENSIONS = frozenset({
-    ".mp4", ".mov", ".m4v", ".mkv", ".avi", ".webm", ".wmv", ".flv", ".3gp",
-})
 
 
 def parse_size(value: str) -> int:

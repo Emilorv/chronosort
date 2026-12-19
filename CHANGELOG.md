@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- **Optional folders per file type** — `--images-folder`, `--videos-folder` and `--documents-folder` (everything that is not an image or video) put that type under its own folder, e.g. `images/2024-03/IMG.jpg`. Pass a name to choose it: `--images-folder Bilder` → `Bilder/2024-03/IMG.jpg`. Off by default; types without a flag stay in the plain `YYYY-MM` folders. Config-file keys `images_folder` / `videos_folder` / `documents_folder` take a name, `true` (default name) or `false`.
+- `sort` now reports an invalid configuration (e.g. a folder name containing `/`) as a one-line error instead of a traceback.
+
 ### Changed
 - All CLI output (summary, progress, help, prompts) is now in English. Confirmation prompts accept `yes`/`y`.
 

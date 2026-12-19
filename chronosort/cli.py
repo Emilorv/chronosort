@@ -87,6 +87,13 @@ def _build_parser() -> argparse.ArgumentParser:
     sort_p.add_argument("--journal-dir", dest="journal_dir", type=Path, default=None,
                         help="Folder to write the transaction journal to")
 
+    for kind, what in (("images", "images"), ("videos", "videos"),
+                       ("documents", "everything that is not an image or video")):
+        sort_p.add_argument(f"--{kind}-folder", dest=f"{kind}_folder", metavar="NAME",
+                            nargs="?", const=kind, default=None,
+                            help=f"Put {what} in their own folder: '{kind}', or NAME if "
+                                 f"given (e.g. --images-folder Bilder). Off by default.")
+
     mode_group = sort_p.add_mutually_exclusive_group()
     mode_group.add_argument("--prefer-filename", dest="prefer_filename",
                             action="store_true", default=None,
@@ -146,6 +153,7 @@ _DEFAULTS = {
     "clean_empty": False, "verbose": False, "use_filename_dates": True,
     "quarantine_enabled": True, "quarantine_days": 30, "workers": 1, "journal_dir": None,
     "prefer_filename": False, "takeout": False,
+    "images_folder": None, "videos_folder": None, "documents_folder": None,
 }
 
 
@@ -175,6 +183,9 @@ def _resolve(args_namespace, user_defaults: dict) -> SortConfig:
         journal_dir=pick("journal_dir"),
         prefer_filename=pick("prefer_filename"),
         takeout=pick("takeout"),
+        images_folder=pick("images_folder"),
+        videos_folder=pick("videos_folder"),
+        documents_folder=pick("documents_folder"),
     )
 
 
@@ -205,7 +216,11 @@ def main(argv: list[str] | None = None) -> int:
     user_defaults = load_user_config(args.config) if args.command == "sort" else {}
 
     if args.command == "sort":
-        config = _resolve(args, user_defaults)
+        try:
+            config = _resolve(args, user_defaults)
+        except ValueError as e:
+            print(f"❌ Invalid configuration: {e}")
+            return 1
         if not config.source.exists():
             print(f"❌ Source folder does not exist: {config.source}")
             return 1
@@ -228,8 +243,8 @@ def main(argv: list[str] | None = None) -> int:
         return inspect([Path(p) for p in args.paths])
 
     if args.command == "duplicates":
+        from chronosort.core.categories import VIDEO_EXTENSIONS
         from chronosort.scanner import (
-            VIDEO_EXTENSIONS,
             execute_delete,
             execute_move,
             format_json,

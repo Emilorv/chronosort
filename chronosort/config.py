@@ -1,6 +1,8 @@
 from dataclasses import dataclass
 from pathlib import Path
 
+from chronosort.core.categories import DOCUMENTS, IMAGES, VIDEOS, category_for
+
 
 @dataclass
 class SortConfig:
@@ -21,6 +23,11 @@ class SortConfig:
     quarantine_folder: str = "_unknown"
     prefer_filename: bool = False
     takeout: bool = False
+    # Type folders: None = file goes straight into the date folder (default);
+    # a name = file goes into <destination>/<name>/<date folder>.
+    images_folder: str | None = None
+    videos_folder: str | None = None
+    documents_folder: str | None = None
 
     def __post_init__(self):
         self.source = Path(self.source).resolve()
@@ -33,6 +40,36 @@ class SortConfig:
             raise ValueError("workers must be >= 1")
         if self.prefer_filename and self.takeout:
             raise ValueError("prefer_filename and takeout are mutually exclusive")
+        for attr, default_name in _TYPE_FOLDER_ATTRS.items():
+            setattr(self, attr, _normalize_folder_name(attr, getattr(self, attr), default_name))
+
+    def type_folder(self, path: Path) -> str | None:
+        """Type folder for `path`, or None if its type is not given its own folder."""
+        return {
+            IMAGES: self.images_folder,
+            VIDEOS: self.videos_folder,
+            DOCUMENTS: self.documents_folder,
+        }[category_for(path)]
+
+
+_TYPE_FOLDER_ATTRS = {
+    "images_folder": IMAGES,
+    "videos_folder": VIDEOS,
+    "documents_folder": DOCUMENTS,
+}
+
+
+def _normalize_folder_name(attr: str, value: object, default_name: str) -> str | None:
+    """None/False = no type folder, True = default name, str = that name."""
+    if value is None or value is False:
+        return None
+    if value is True:
+        return default_name
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(f"{attr} must be a non-empty folder name")
+    if value in (".", "..") or "/" in value or "\\" in value:
+        raise ValueError(f"{attr} must be a single folder name, got {value!r}")
+    return value
 
 
 @dataclass

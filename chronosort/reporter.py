@@ -51,7 +51,8 @@ class StatsReporter:
         print(f"  Operations skipped:  {self.per_status.get('skipped', 0)}")
         print(f"  Operations failed:   {self.per_status.get('failed', 0)}")
 
-        real = {k: v for k, v in self.per_folder.items() if not k.startswith("_")}
+        real = {k: v for k, v in self.per_folder.items()
+                if not k.rsplit("/", 1)[-1].startswith("_")}
         if len(real) >= 3:
             counts_sorted = sorted(real.values())
             median = counts_sorted[len(counts_sorted) // 2]

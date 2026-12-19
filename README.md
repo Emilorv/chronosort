@@ -34,6 +34,31 @@ E:\Sorted\
   _unknown/        ← files we couldn't date reliably
 ```
 
+Files with the same name never overwrite each other: the second one becomes `IMG_1234_1.jpg`, the third `IMG_1234_2.jpg`, and so on.
+
+### Separate folders for images, videos and documents
+
+Off by default. Each type gets its own folder only when you ask for it, and you choose the name:
+
+```bash
+chronosort sort E:\Dump E:\Sorted --images-folder                  # images → images/
+chronosort sort E:\Dump E:\Sorted --images-folder Bilder           # images → Bilder/
+chronosort sort E:\Dump E:\Sorted --images-folder Bilder --videos-folder Videoer --documents-folder Dokumenter
+```
+
+```
+E:\Sorted\
+  Bilder/
+    2021-03/
+    _unknown/
+  Videoer/
+    2024-01/
+  Dokumenter/      ← PDFs, Office files and anything else
+    2021-03/
+```
+
+Types without a flag stay in the plain `YYYY-MM` folders. The type is decided by file extension. Put these flags **after** the source and destination: a bare `--images-folder` written before them would take the source path as the folder name.
+
 ### How does it figure out the real date?
 
 For each file, chronosort tries these sources, in order. The first one that works wins:
@@ -180,6 +205,11 @@ workers = 8
 quarantine_days = 60
 verbose = true
 journal_dir = "~/chronosort-journals"
+
+# Separate folders per type: a name, true (= "images"/"videos"/"documents") or false
+images_folder = "Bilder"
+videos_folder = "Videoer"
+documents_folder = true
 ```
 
 From then on, every run uses these defaults. CLI flags still override the file when you pass them explicitly.
@@ -196,6 +226,9 @@ From then on, every run uses these defaults. CLI flags still override the file w
 | `--verbose` | Print every file operation |
 | `--no-filename-dates` | Don't try to read dates from filenames |
 | `--no-quarantine` | Don't quarantine files with recent-only mtime |
+| `--images-folder [NAME]` | Put images in their own folder: `images/`, or `NAME/` if given |
+| `--videos-folder [NAME]` | Put videos in their own folder: `videos/`, or `NAME/` if given |
+| `--documents-folder [NAME]` | Put everything else in its own folder: `documents/`, or `NAME/` if given |
 | `--quarantine-days N` | Window considered "suspiciously recent" (default: 30) |
 | `--workers N` | Threads for extraction + hashing (default: 1) |
 | `--journal-dir DIR` | Record operations so they can be resumed or undone |
