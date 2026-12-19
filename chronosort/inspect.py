@@ -14,7 +14,7 @@ def inspect(paths: list[Path]) -> int:
 
     missing = [p for p in paths if not p.exists()]
     for p in missing:
-        print(f"❌ Introuvable: {p}")
+        print(f"❌ Not found: {p}")
     targets = [p for p in paths if p.exists() and p.is_file()]
     if not targets:
         return 1
@@ -22,11 +22,11 @@ def inspect(paths: list[Path]) -> int:
     for path in targets:
         mf = MediaFile(path=path)
         print(f"\n📄 {path}")
-        print(f"   Extension: {mf.suffix or '(aucune)'}")
+        print(f"   Extension: {mf.suffix or '(none)'}")
         winner = None
         for extractor in pipeline:
             if not extractor.supports(mf):
-                status = "skip (ext non supportée)"
+                status = "skip (unsupported extension)"
                 print(f"   {extractor.priority:3d} {extractor.name:12s} → {status}")
                 continue
             try:
@@ -35,9 +35,9 @@ def inspect(paths: list[Path]) -> int:
                 print(f"   {extractor.priority:3d} {extractor.name:12s} → error: {e}")
                 continue
             if result is None:
-                print(f"   {extractor.priority:3d} {extractor.name:12s} → (pas de date)")
+                print(f"   {extractor.priority:3d} {extractor.name:12s} → (no date)")
             elif result.dt is None:
-                print(f"   {extractor.priority:3d} {extractor.name:12s} → quarantaine")
+                print(f"   {extractor.priority:3d} {extractor.name:12s} → quarantine")
                 if winner is None:
                     winner = (extractor, result)
             else:
@@ -49,10 +49,10 @@ def inspect(paths: list[Path]) -> int:
         if winner:
             ex, res = winner
             if res.dt is None:
-                print(f"   ✅ Retenu: {ex.name} → _unknown/")
+                print(f"   ✅ Selected: {ex.name} → _unknown/")
             else:
                 folder = f"{res.dt.year}-{res.dt.month:02d}"
-                print(f"   ✅ Retenu: {ex.name} → {folder}/")
+                print(f"   ✅ Selected: {ex.name} → {folder}/")
         else:
-            print("   ⚠️  Aucun extracteur n'a renvoyé de date.")
+            print("   ⚠️  No extractor returned a date.")
     return 0

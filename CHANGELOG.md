@@ -4,6 +4,11 @@ All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Changed
+- All CLI output (summary, progress, help, prompts) is now in English. Confirmation prompts accept `yes`/`y`.
+
 ## [0.6.0] - 2026-04-16
 
 ### Added

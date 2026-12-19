@@ -63,8 +63,8 @@ def test_print_summary_produces_expected_sections(capsys):
     output = capsys.readouterr().out
     assert "PERFORMANCE" in output
     assert "Scan" in output
-    assert "Exécution" in output
-    assert "Volume traité" in output
+    assert "Execution" in output
+    assert "Volume processed" in output
     assert "video" in output
 
 

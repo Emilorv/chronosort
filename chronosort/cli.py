@@ -48,95 +48,95 @@ def _enable_debug_logs() -> None:
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="chronosort",
-        description="Trie les fichiers par date dans une arborescence YYYY-MM.",
+        description="Sort files by date into a YYYY-MM folder tree.",
     )
     parser.add_argument("--version", action="version", version=f"chronosort {__version__}")
     parser.add_argument("--config", type=Path, default=None,
-                        help=f"Fichier de config (défaut: {default_config_path()})")
+                        help=f"Config file (default: {default_config_path()})")
     parser.add_argument("--debug", action="store_true",
-                        help="Affiche les logs des bibliothèques (hachoir, pypdf, Pillow)")
+                        help="Show third-party library logs (hachoir, pypdf, Pillow)")
 
     sub = parser.add_subparsers(dest="command")
 
-    sort_p = sub.add_parser("sort", help="Trie les fichiers d'une source vers une destination")
+    sort_p = sub.add_parser("sort", help="Sort files from a source into a destination")
     sort_p.add_argument("source", type=Path)
     sort_p.add_argument("destination", type=Path)
     sort_p.add_argument("--move", action="store_true", default=None,
-                        help="Déplacer plutôt que copier")
+                        help="Move instead of copy")
     sort_p.add_argument("--dry-run", action="store_true", default=None,
-                        help="Ne rien toucher, juste afficher")
+                        help="Change nothing, only show what would happen")
     sort_p.add_argument("--no-duplicates", dest="no_duplicates", action="store_true", default=None,
-                        help="Ignorer les doublons (nom + taille + hash)")
+                        help="Skip duplicates (name + size + hash)")
     sort_p.add_argument("--delete-duplicates", dest="delete_duplicates",
                         action="store_true", default=None,
-                        help="Supprimer les doublons de la source")
+                        help="Delete duplicates from the source")
     sort_p.add_argument("--clean-empty", dest="clean_empty", action="store_true", default=None,
-                        help="Supprimer les dossiers vides après le tri")
+                        help="Remove empty folders after sorting")
     sort_p.add_argument("--verbose", action="store_true", default=None,
-                        help="Afficher le détail de chaque fichier")
+                        help="Show details for every file")
     sort_p.add_argument("--no-filename-dates", dest="use_filename_dates",
                         action="store_false", default=None,
-                        help="Désactive l'extraction de date depuis le nom de fichier")
+                        help="Disable date extraction from filenames")
     sort_p.add_argument("--no-quarantine", dest="quarantine_enabled",
                         action="store_false", default=None,
-                        help="Désactive la quarantaine mtime suspect")
+                        help="Disable the suspicious-mtime quarantine")
     sort_p.add_argument("--quarantine-days", dest="quarantine_days", type=int, default=None,
-                        help="Seuil en jours pour mtime suspect (défaut: 30)")
+                        help="Threshold in days for a suspicious mtime (default: 30)")
     sort_p.add_argument("--workers", type=int, default=None,
-                        help="Nombre de threads pour l'extraction (défaut: 1)")
+                        help="Number of threads for date extraction (default: 1)")
     sort_p.add_argument("--journal-dir", dest="journal_dir", type=Path, default=None,
-                        help="Dossier où écrire le journal transactionnel")
+                        help="Folder to write the transaction journal to")
 
     mode_group = sort_p.add_mutually_exclusive_group()
     mode_group.add_argument("--prefer-filename", dest="prefer_filename",
                             action="store_true", default=None,
-                            help="Teste le nom de fichier avant EXIF/metadata. "
-                                 "Rapide pour les dumps phone (Samsung/WhatsApp).")
+                            help="Try the filename before EXIF/metadata. "
+                                 "Fast for phone dumps (Samsung/WhatsApp).")
     mode_group.add_argument("--takeout", dest="takeout",
                             action="store_true", default=None,
-                            help="Mode Google Takeout: le sidecar JSON passe en "
-                                 "priorité absolue (avant EXIF, filename, etc.).")
+                            help="Google Takeout mode: the JSON sidecar takes "
+                                 "top priority (before EXIF, filename, etc.).")
 
-    resume_p = sub.add_parser("resume", help="Reprend un run interrompu depuis un journal")
+    resume_p = sub.add_parser("resume", help="Resume an interrupted run from a journal")
     resume_p.add_argument("journal", type=Path)
 
-    undo_p = sub.add_parser("undo", help="Annule les opérations d'un run")
+    undo_p = sub.add_parser("undo", help="Undo the operations of a run")
     undo_p.add_argument("journal", type=Path)
 
-    inspect_p = sub.add_parser("inspect", help="Affiche la date détectée pour un/des fichiers")
+    inspect_p = sub.add_parser("inspect", help="Show the detected date for one or more files")
     inspect_p.add_argument("paths", type=Path, nargs="+")
 
     dup_p = sub.add_parser("duplicates",
-                           help="Trouve les doublons dans un dossier")
+                           help="Find duplicates in a folder")
     dup_p.add_argument("folder", type=Path)
     dup_p.add_argument("--verify", action="store_true",
-                       help="Confirmer par hash SHA-256 (plus lent, zéro faux positif)")
+                       help="Confirm with SHA-256 hash (slower, no false positives)")
     dup_p.add_argument("--name-only", dest="name_only", action="store_true",
-                       help="Comparer par nom seul, ignorer la taille "
-                            "(utile quand un fichier a été compressé/ré-encodé)")
+                       help="Compare by name only, ignore size "
+                            "(useful when a file was compressed/re-encoded)")
     dup_p.add_argument("--no-videos", dest="no_videos", action="store_true",
-                       help="Exclure les vidéos du scan")
+                       help="Exclude videos from the scan")
     ext_group = dup_p.add_mutually_exclusive_group()
     ext_group.add_argument("--ext", type=str, default=None,
-                           help="N'inclure que ces extensions (ex: jpg,png)")
+                           help="Only include these extensions (e.g. jpg,png)")
     ext_group.add_argument("--exclude-ext", dest="exclude_ext", type=str, default=None,
-                           help="Exclure ces extensions (ex: mp4,mov)")
+                           help="Exclude these extensions (e.g. mp4,mov)")
     dup_p.add_argument("--min-size", dest="min_size", type=str, default="0",
-                       help="Taille minimale (ex: 1K, 5M)")
+                       help="Minimum size (e.g. 1K, 5M)")
     dup_p.add_argument("--max-size", dest="max_size", type=str, default="0",
-                       help="Taille maximale (ex: 500M, 2G)")
+                       help="Maximum size (e.g. 500M, 2G)")
     dup_p.add_argument("--workers", type=int, default=1,
-                       help="Threads pour le hash (utilisé avec --verify)")
+                       help="Threads for hashing (used with --verify)")
     dup_p.add_argument("--verbose", action="store_true")
     dup_p.add_argument("--json", dest="output_json", action="store_true",
-                       help="Exporter le rapport en JSON")
+                       help="Output the report as JSON")
     dup_p.add_argument("--dry-run", action="store_true",
-                       help="Avec --delete ou --move-to: montrer sans agir")
+                       help="With --delete or --move-to: show without acting")
     action_group = dup_p.add_mutually_exclusive_group()
     action_group.add_argument("--delete", action="store_true",
-                              help="Supprimer les doublons (garder l'original)")
+                              help="Delete duplicates (keep the original)")
     action_group.add_argument("--move-to", dest="move_to", type=Path, default=None,
-                              help="Déplacer les doublons vers ce dossier")
+                              help="Move duplicates to this folder")
 
     return parser
 
@@ -179,9 +179,9 @@ def _resolve(args_namespace, user_defaults: dict) -> SortConfig:
 
 
 def _confirm_move(source: Path, destination: Path) -> bool:
-    print(f"⚠️  Tu vas DÉPLACER les fichiers de:\n   {source}\n   vers:\n   {destination}")
-    response = input("\nContinuer? (oui/non): ").strip().lower()
-    return response in ("oui", "o", "yes", "y")
+    print(f"⚠️  You are about to MOVE files from:\n   {source}\n   to:\n   {destination}")
+    response = input("\nContinue? (yes/no): ").strip().lower()
+    return response in ("yes", "y")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -207,10 +207,10 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "sort":
         config = _resolve(args, user_defaults)
         if not config.source.exists():
-            print(f"❌ Le dossier source n'existe pas: {config.source}")
+            print(f"❌ Source folder does not exist: {config.source}")
             return 1
         if config.move and not config.dry_run and not _confirm_move(config.source, config.destination):
-            print("Annulé.")
+            print("Cancelled.")
             return 0
         from chronosort.orchestrator import Sorter
         return Sorter.from_config(config).run()
@@ -240,7 +240,7 @@ def main(argv: list[str] | None = None) -> int:
 
         folder = Path(args.folder).resolve()
         if not folder.exists():
-            print(f"❌ Le dossier n'existe pas: {folder}")
+            print(f"❌ Folder does not exist: {folder}")
             return 1
 
         include_ext: set[str] | None = None
@@ -265,7 +265,7 @@ def main(argv: list[str] | None = None) -> int:
         )
 
         if not groups:
-            print("✓ Aucun doublon trouvé.")
+            print("✓ No duplicates found.")
             return 0
 
         if args.output_json:
@@ -276,17 +276,17 @@ def main(argv: list[str] | None = None) -> int:
         if args.delete:
             total_dups = sum(len(g.duplicates) for g in groups)
             if total_dups > 100 and not args.dry_run:
-                resp = input(f"\n⚠️  {total_dups} fichiers à supprimer. Continuer? (oui/non): ")
-                if resp.strip().lower() not in ("oui", "o", "yes", "y"):
-                    print("Annulé.")
+                resp = input(f"\n⚠️  {total_dups} files to delete. Continue? (yes/no): ")
+                if resp.strip().lower() not in ("yes", "y"):
+                    print("Cancelled.")
                     return 0
             deleted = execute_delete(groups, dry_run=args.dry_run)
             if not args.dry_run:
-                print(f"\n✓ {deleted} doublon(s) supprimé(s).")
+                print(f"\n✓ {deleted} duplicate(s) deleted.")
         elif args.move_to:
             moved = execute_move(groups, args.move_to, dry_run=args.dry_run)
             if not args.dry_run:
-                print(f"\n✓ {moved} doublon(s) déplacé(s) vers {args.move_to}.")
+                print(f"\n✓ {moved} duplicate(s) moved to {args.move_to}.")
         return 0
 
     parser.print_help()

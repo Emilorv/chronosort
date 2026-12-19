@@ -18,7 +18,7 @@ def test_inspect_flags_unknown_file(tmp_path, capsys):
     code = inspect([path])
     out = capsys.readouterr().out
     # With no filename pattern and a fresh mtime, routes to quarantine
-    assert "_unknown" in out or "quarantaine" in out
+    assert "_unknown" in out or "quarantine" in out
     assert code == 0
 
 
@@ -26,7 +26,7 @@ def test_inspect_reports_missing_file(tmp_path, capsys):
     missing = tmp_path / "ghost.jpg"
     code = inspect([missing])
     assert code == 1
-    assert "Introuvable" in capsys.readouterr().out
+    assert "Not found" in capsys.readouterr().out
 
 
 def test_inspect_skips_directories(tmp_path, capsys):

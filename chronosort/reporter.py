@@ -42,14 +42,14 @@ class StatsReporter:
 
     def print_summary(self, dry_run: bool = False) -> None:
         print("\n" + "=" * 60)
-        print("📋 RÉSUMÉ")
+        print("📋 SUMMARY")
         print("=" * 60)
-        print(f"  Fichiers examinés:   {self.total}")
+        print(f"  Files examined:      {self.total}")
         for source, count in sorted(self.per_source.items(), key=lambda x: -x[1]):
             print(f"    {source:20s} {count}")
-        print(f"  Opérations OK:       {self.per_status.get('ok', 0)}")
-        print(f"  Opérations skipped:  {self.per_status.get('skipped', 0)}")
-        print(f"  Opérations failed:   {self.per_status.get('failed', 0)}")
+        print(f"  Operations OK:       {self.per_status.get('ok', 0)}")
+        print(f"  Operations skipped:  {self.per_status.get('skipped', 0)}")
+        print(f"  Operations failed:   {self.per_status.get('failed', 0)}")
 
         real = {k: v for k, v in self.per_folder.items() if not k.startswith("_")}
         if len(real) >= 3:
@@ -57,12 +57,12 @@ class StatsReporter:
             median = counts_sorted[len(counts_sorted) // 2]
             outliers = [(m, c) for m, c in real.items() if c > max(10 * median, 100)]
             if outliers:
-                print("\n⚠️  MOIS ANORMAUX (volume >10x médiane, potentiels mtime menteurs):")
+                print("\n⚠️  UNUSUAL MONTHS (volume >10x median, possibly misleading mtimes):")
                 for month, count in sorted(outliers, key=lambda x: -x[1]):
-                    print(f"     {month}: {count} fichiers (médiane du tri: {median})")
+                    print(f"     {month}: {count} files (median for this run: {median})")
 
         if dry_run:
-            print("\n💡 C'était un dry-run. Relance sans --dry-run pour exécuter.")
+            print("\n💡 This was a dry run. Run again without --dry-run to apply.")
 
 
 class ProgressReporter:
@@ -96,7 +96,7 @@ class ProgressReporter:
     # ---------- Extraction phase ----------
 
     def _on_extraction_started(self, event: Event) -> None:
-        self._start_phase("extraction", "🔎", "Extraction des dates",
+        self._start_phase("extraction", "🔎", "Extracting dates",
                           int(event.payload.get("total", 0)))
 
     def _on_file_extracted(self, event: Event) -> None:
@@ -114,7 +114,7 @@ class ProgressReporter:
     # ---------- Execution phase ----------
 
     def _on_execution_started(self, event: Event) -> None:
-        self._start_phase("execution", "🚚", "Exécution",
+        self._start_phase("execution", "🚚", "Executing",
                           int(event.payload.get("total", 0)))
 
     def _on_op(self, event: Event) -> None:
@@ -189,11 +189,11 @@ class PerformanceReporter:
     """Chronomètre chaque phase, accumule durées par extracteur et volume traité."""
 
     _PHASE_LABELS = {
-        "scan": "Scan du dossier",
-        "sidecar": "Détection sidecars",
-        "extraction": "Extraction dates",
-        "planning": "Planification",
-        "execution": "Exécution",
+        "scan": "Scan folder",
+        "sidecar": "Detect sidecars",
+        "extraction": "Extract dates",
+        "planning": "Planning",
+        "execution": "Execution",
     }
 
     def __init__(self):
@@ -264,7 +264,7 @@ class PerformanceReporter:
             return
         print("\n⏱️  PERFORMANCE")
         print("-" * 60)
-        print(f"  {'Phase':<22} {'Durée':>10}   Throughput")
+        print(f"  {'Phase':<22} {'Duration':>10}   Throughput")
         for phase in ("scan", "sidecar", "extraction", "planning", "execution"):
             if phase not in self._phase_duration:
                 continue
@@ -287,12 +287,12 @@ class PerformanceReporter:
         exec_total = self._phase_total.get("execution", 0)
         if self._total_bytes and exec_total:
             avg = self._total_bytes // max(exec_total, 1)
-            print(f"\n  Volume traité: {format_bytes(self._total_bytes)} "
-                  f"sur {format_count(exec_total)} fichiers "
+            print(f"\n  Volume processed: {format_bytes(self._total_bytes)} "
+                  f"across {format_count(exec_total)} files "
                   f"(avg {format_bytes(avg)}/file)")
 
         if self._extractor_total_ms:
-            print("\n  Extracteurs les plus coûteux:")
+            print("\n  Slowest extractors:")
             ranked = sorted(self._extractor_total_ms.items(),
                             key=lambda kv: -kv[1])[:5]
             for name, total_ms in ranked:

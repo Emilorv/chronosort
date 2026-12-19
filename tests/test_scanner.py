@@ -165,7 +165,7 @@ def test_format_report_contains_key_info(tmp_path):
     report = format_report(groups, tmp_path)
     assert "photo.jpg" in report
     assert "1 024" in report or "1.0 KB" in report
-    assert "RÉSUMÉ" in report
+    assert "SUMMARY" in report
 
 
 def test_format_json_is_valid(tmp_path):
@@ -253,7 +253,7 @@ def test_cli_duplicates_no_results(tmp_path, capsys):
     from chronosort.cli import main
     code = main(["duplicates", str(tmp_path)])
     assert code == 0
-    assert "Aucun doublon" in capsys.readouterr().out
+    assert "No duplicates" in capsys.readouterr().out
 
 
 def test_cli_duplicates_json(tmp_path, capsys):

@@ -73,7 +73,7 @@ def test_empty_source_returns_without_error(tmp_path, capsys):
     src.mkdir()
     code = Sorter.from_config(SortConfig(source=src, destination=tmp_path / "dst")).run()
     assert code == 0
-    assert "Aucun fichier" in capsys.readouterr().out
+    assert "No files found" in capsys.readouterr().out
 
 
 def test_already_sorted_file_is_skipped(tmp_path):

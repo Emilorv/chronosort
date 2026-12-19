@@ -97,7 +97,7 @@ def scan_duplicates(
     use_spinner = not verbose
 
     # Phase 1: collecte
-    with Spinner("Scan du dossier", enabled=use_spinner) as sp:
+    with Spinner("Scanning folder", enabled=use_spinner) as sp:
         all_files: list[Path] = []
         for path in root.rglob("*"):
             if not path.is_file():
@@ -116,7 +116,7 @@ def scan_duplicates(
             if max_size and sz > max_size:
                 continue
             all_files.append(path)
-        sp.update(f"{format_count(len(all_files))} fichiers")
+        sp.update(f"{format_count(len(all_files))} files")
 
     if not all_files:
         return []
@@ -152,12 +152,12 @@ def scan_duplicates(
 
         verified: dict[tuple[str, int], list[list[Path]]] = {}
         total_to_verify = sum(len(v) for v in candidates.values())
-        with Spinner("Vérification par hash", enabled=use_spinner) as sp:
+        with Spinner("Verifying by hash", enabled=use_spinner) as sp:
             for key, paths in candidates.items():
                 sub_groups = _hash_group(paths)
                 if sub_groups:
                     verified[key] = sub_groups
-            sp.update(f"{format_count(total_to_verify)} fichiers hashés")
+            sp.update(f"{format_count(total_to_verify)} files hashed")
 
         # Flatten: chaque sub_group devient un DuplicateGroup
         groups: list[DuplicateGroup] = []
@@ -195,8 +195,8 @@ def format_report(groups: list[DuplicateGroup], root: Path) -> str:
     total_dup_files = sum(len(g.duplicates) for g in groups)
     total_reclaimable = sum(g.reclaimable for g in groups)
 
-    lines.append(f"✓ {format_count(len(groups))} groupe(s) de doublons "
-                 f"({format_bytes(total_reclaimable)} récupérables)\n")
+    lines.append(f"✓ {format_count(len(groups))} duplicate group(s) "
+                 f"({format_bytes(total_reclaimable)} reclaimable)\n")
 
     for i, group in enumerate(groups, 1):
         copies = len(group.duplicates) + 1
@@ -216,15 +216,15 @@ def format_report(groups: list[DuplicateGroup], root: Path) -> str:
         lines.append("")
 
     lines.append("=" * 40)
-    lines.append("RÉSUMÉ")
+    lines.append("SUMMARY")
     lines.append("=" * 40)
-    lines.append(f"  Groupes:            {format_count(len(groups))}")
-    lines.append(f"  Fichiers doublons:  {format_count(total_dup_files)}")
-    lines.append(f"  Espace récupérable: {format_bytes(total_reclaimable)}")
+    lines.append(f"  Groups:             {format_count(len(groups))}")
+    lines.append(f"  Duplicate files:    {format_count(total_dup_files)}")
+    lines.append(f"  Reclaimable space:  {format_bytes(total_reclaimable)}")
 
     if groups:
         most = max(groups, key=lambda g: len(g.duplicates))
-        lines.append(f"  Plus dupliqué:      {most.name} "
+        lines.append(f"  Most duplicated:    {most.name} "
                      f"({len(most.duplicates) + 1} copies)")
 
     return "\n".join(lines)

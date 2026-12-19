@@ -40,7 +40,7 @@ def test_stats_reporter_detects_outlier_month(capsys):
 
     stats.print_summary(dry_run=False)
     output = capsys.readouterr().out
-    assert "MOIS ANORMAUX" in output
+    assert "UNUSUAL MONTHS" in output
     assert "2026-03" in output
 
 
@@ -52,7 +52,7 @@ def test_stats_reporter_does_not_flag_balanced_distribution(capsys):
         for _ in range(20):
             _publish(bus, Events.DATE_EXTRACTED, source="filename", folder=month)
     stats.print_summary()
-    assert "MOIS ANORMAUX" not in capsys.readouterr().out
+    assert "UNUSUAL MONTHS" not in capsys.readouterr().out
 
 
 def test_stats_reporter_excludes_underscore_folders_from_outlier_check(capsys):
@@ -66,7 +66,7 @@ def test_stats_reporter_excludes_underscore_folders_from_outlier_check(capsys):
             _publish(bus, Events.DATE_EXTRACTED, source="filename", folder=month)
 
     stats.print_summary()
-    assert "MOIS ANORMAUX" not in capsys.readouterr().out
+    assert "UNUSUAL MONTHS" not in capsys.readouterr().out
 
 
 def test_stats_reporter_dry_run_hint(capsys):
@@ -99,7 +99,7 @@ def test_progress_reporter_updates_during_extraction(capsys):
     bus.publish(Events.FILE_EXTRACTED, index=2, total=2, source="filename")
     bus.publish(Events.EXTRACTION_PHASE_DONE, total=2)
     captured = capsys.readouterr()
-    assert "Extraction" in captured.out
+    assert "Extracting dates" in captured.out
     assert "2 / 2" in captured.out
 
 

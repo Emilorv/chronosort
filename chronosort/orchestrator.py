@@ -102,26 +102,26 @@ class Sorter:
         # Phase 1: scan + sidecar filter (avec spinners pour phases sans total)
         use_spinner = not cfg.verbose
         self.bus.publish(Events.SCAN_PHASE_STARTED)
-        with Spinner("Scan du dossier source", enabled=use_spinner) as sp:
+        with Spinner("Scanning source folder", enabled=use_spinner) as sp:
             raw_paths = self._scan_source(cfg.source, cfg.destination)
-            sp.update(f"{format_count(len(raw_paths))} fichiers")
+            sp.update(f"{format_count(len(raw_paths))} files")
         self.bus.publish(Events.SCAN_PHASE_DONE, count=len(raw_paths))
 
         if not raw_paths:
-            print("⚠️  Aucun fichier trouvé dans le dossier source.")
+            print("⚠️  No files found in the source folder.")
             return 0
 
         self.bus.publish(Events.SIDECAR_FILTER_STARTED)
-        with Spinner("Détection des sidecars Takeout", enabled=use_spinner) as sp:
+        with Spinner("Detecting Takeout sidecars", enabled=use_spinner) as sp:
             files, sidecar_map = self._filter_sidecars(raw_paths)
             sp.update(f"{format_count(len(sidecar_map))} sidecars, "
-                      f"{format_count(len(files))} médias à trier")
+                      f"{format_count(len(files))} files to sort")
         self.bus.publish(Events.SIDECAR_FILTER_DONE,
                          sidecars=len(sidecar_map), media=len(files))
         self._sidecar_map = sidecar_map
 
         if not files:
-            print("⚠️  Aucun média à trier après filtrage.")
+            print("⚠️  Nothing left to sort after filtering.")
             return 0
 
         # Reporters (on les attache AVANT les phases qui publient des events)
@@ -147,9 +147,9 @@ class Sorter:
 
         # Phase 3: planification (rapide mais pas instantanée sur gros volumes)
         self.bus.publish(Events.PLANNING_PHASE_STARTED, total=total)
-        with Spinner("Planification des opérations", enabled=use_spinner) as sp:
+        with Spinner("Planning operations", enabled=use_spinner) as sp:
             planned = [self._plan(mf, result) for mf, result in dated]
-            sp.update(f"{format_count(len(planned))} opérations")
+            sp.update(f"{format_count(len(planned))} operations")
         self.bus.publish(Events.PLANNING_PHASE_DONE, total=len(planned))
 
         # Phase 4: exécution avec compteur live + ETA
@@ -158,18 +158,18 @@ class Sorter:
             for op in planned:
                 self._execute(op)
         except KeyboardInterrupt:
-            print("\n\n⛔ Interrompu par l'utilisateur.")
+            print("\n\n⛔ Interrupted by user.")
         self.bus.publish(Events.EXECUTION_PHASE_DONE)
 
         self.bus.publish(Events.RUN_DONE)
 
         # Phase 5: cleanup final
         if cfg.clean_empty and not cfg.dry_run:
-            with Spinner("Nettoyage des dossiers vides", enabled=use_spinner) as sp:
+            with Spinner("Removing empty folders", enabled=use_spinner) as sp:
                 removed, skipped = self.store.clean_empty_dirs(
                     cfg.source, ignorable_names=_ALBUM_LEVEL_JSONS,
                 )
-                sp.update(f"{removed} supprimés, {skipped} ignorés")
+                sp.update(f"{removed} removed, {skipped} skipped")
 
         stats.print_summary(dry_run=cfg.dry_run)
         perf.print_summary()
@@ -332,23 +332,23 @@ class Sorter:
         cfg = self.config
 
         def line(icon: str, label: str, value: object) -> None:
-            # Label (avec `:`) padé à 13 colonnes, puis espace, puis valeur.
+            # Label (with `:`) padded to 13 columns, then a space, then the value.
             print(f"{icon} {label:<13} {value}")
 
         line("📁", "Source:", cfg.source)
         line("📂", "Destination:", cfg.destination)
-        line("⚙️", "Mode:", "DÉPLACER" if cfg.move else "COPIER")
+        line("⚙️", "Mode:", "MOVE" if cfg.move else "COPY")
         line("🧵", "Workers:", cfg.workers)
         if cfg.use_filename_dates:
-            line("🏷️", "Noms fichier:", "activé")
+            line("🏷️", "Filenames:", "enabled")
         if cfg.prefer_filename:
-            line("⚡", "Filename 1er:", "avant EXIF/metadata")
+            line("⚡", "Filename 1st:", "before EXIF/metadata")
         if cfg.takeout:
-            line("🗂️", "Takeout:", "sidecar JSON prioritaire")
+            line("🗂️", "Takeout:", "JSON sidecar takes priority")
         if cfg.quarantine_enabled:
-            line("🛡️", "Quarantaine:", f"activée (seuil {cfg.quarantine_days}j)")
+            line("🛡️", "Quarantine:", f"enabled (threshold {cfg.quarantine_days}d)")
         if cfg.dry_run:
-            line("🔍", "Dry-run:", "aucun fichier ne sera touché")
+            line("🔍", "Dry-run:", "no files will be touched")
         if isinstance(self.journal, Journal):
             line("📝", "Journal:", self.journal.path)
         print("-" * 60)

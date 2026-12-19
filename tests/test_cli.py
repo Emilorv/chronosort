@@ -60,7 +60,7 @@ def test_main_sort_errors_on_missing_source(tmp_path, capsys):
     missing = tmp_path / "does-not-exist"
     code = main(["sort", str(missing), str(tmp_path)])
     assert code == 1
-    assert "n'existe pas" in capsys.readouterr().out
+    assert "does not exist" in capsys.readouterr().out
 
 
 def test_main_resume_with_missing_journal_returns_1(tmp_path, capsys):
@@ -85,7 +85,7 @@ def test_main_sort_move_declined_returns_0(tmp_path, capsys):
     with patch("builtins.input", return_value="non"):
         code = main(["sort", str(src), str(dst), "--move"])
     assert code == 0
-    assert "Annulé" in capsys.readouterr().out
+    assert "Cancelled" in capsys.readouterr().out
 
 
 def test_debug_flag_enables_logs(tmp_path):
